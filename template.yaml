@@ -114,6 +114,13 @@ Resources:
       StageName: !Ref Environment
       EndpointConfiguration:
         Type: REGIONAL
+      # 全メソッド合算ではなくメソッドごとの上限。大量アクセスによる負荷と課金を抑える
+      # （静的ファイルも Lambda が配信するため、1 ページ表示で数リクエスト消費する）
+      MethodSettings:
+        - ResourcePath: "/*"
+          HttpMethod: "*"
+          ThrottlingRateLimit: 20
+          ThrottlingBurstLimit: 40
 
 # ==============================================================
 # 条件

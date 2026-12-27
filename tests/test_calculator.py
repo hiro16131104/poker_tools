@@ -5,9 +5,11 @@ equity/calculator.py のテスト。
 許容誤差は ±3% とする (500,000 試行での標準誤差は ~0.05% 程度)。
 """
 
+import numpy as np
 import pytest
 
-from equity.calculator import calculate_equity
+from equity.calculator import _sample_opponent_hands, calculate_equity
+from equity.range_parser import expand_range_keys
 
 TOLERANCE = 3.0  # エクイティの許容誤差 (%)
 
@@ -203,6 +205,38 @@ class TestEdgeCases:
             [opp(["22"])],
         )
         assert 0.0 <= equity <= 100.0
+
+    def test_three_pairs_kicker_decides_winner(self):
+        # 9988 ボードで A7 対 K7: A キッカーで必勝
+        result = calculate_equity(
+            ["Ad", "7s"], ["9s", "9h", "8s", "8h", "7d"], [opp(["K7o"])]
+        )
+        assert result == (100.0, 100.0, 0.0)
+
+
+class TestOpponentCardConflicts:
+    """対戦相手同士のカード重複に関するテスト。"""
+
+    def test_impossible_deal_raises(self):
+        # A が 1 枚使用済みなら、相手 2 人が同時に AA を持つことはできない
+        with pytest.raises(ValueError, match="without sharing cards"):
+            calculate_equity(["Ah", "Kd"], [], [opp(["AA"]), opp(["AA"])])
+
+    def test_impossible_deal_with_three_opponents_raises(self):
+        with pytest.raises(ValueError, match="without sharing cards"):
+            calculate_equity(["Ks", "Kh"], [], [opp(["AA"])] * 3)
+
+    def test_sampled_hands_are_disjoint_and_uniform(self):
+        # 相手1 = AA+72o, 相手2 = AA: 有効な組は AA/AA が 6、72o/AA が 72
+        # → 相手1 が AA である確率は 6/78。入力順には依存しない
+        a = np.array(expand_range_keys(["AA", "72o"]), dtype=np.int32)
+        b = np.array(expand_range_keys(["AA"]), dtype=np.int32)
+        for ranges, i in (([a, b], 0), ([b, a], 1)):
+            hands = _sample_opponent_hands(ranges, 100_000)
+            cards = np.sort(np.concatenate(hands, axis=1), axis=1)
+            assert (np.diff(cards, axis=1) > 0).all()
+            is_aa = (hands[i] // 4 == 12).all(axis=1)
+            assert is_aa.mean() == pytest.approx(6 / 78, abs=0.006)
 
 
 # ── ヘルパー ─────────────────────────────────────────────────────────────────

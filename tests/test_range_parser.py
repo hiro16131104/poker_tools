@@ -197,3 +197,9 @@ class TestExpandRangeKeys:
         # AKs + AKo = 16 通り (AK の全コンボ)
         combos = expand_range_keys(["AKs", "AKo"])
         assert len(combos) == 16
+
+    def test_duplicate_keys_are_merged(self):
+        # 同じキーの繰り返しや表記順違いは 1 つにまとめる
+        assert len(expand_range_keys(["AA", "AA"])) == 6
+        assert len(expand_range_keys(["AKs", "KAs"])) == 4
+        assert len(expand_range_keys(["AKo", "KAo"])) == 12

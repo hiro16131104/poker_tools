@@ -306,3 +306,74 @@ class TestValidationErrors:
         resp = post_calculate(client, payload)
         assert resp.status_code == 400
         assert "Invalid range key" in resp.get_json()["error"]
+
+    @pytest.mark.parametrize(
+        "override",
+        [
+            {"hero_hand": None},
+            {"hero_hand": "Ah"},
+            {"hero_hand": [1, 2]},
+            {"hero_hand": [["A"], {}]},
+            {"board": None},
+            {"opponents": {"range_keys": ["AA"]}},
+            {"opponents": ["x"]},
+            {"opponents": [{"range_keys": 5}]},
+            {"opponents": [{"range_keys": None}]},
+            {"opponents": [{"range_keys": "AA"}]},
+            {"opponents": [{"range_keys": [1]}]},
+            {"opponents": [{"range_keys": ["AA"] * 170}]},
+        ],
+    )
+    def test_malformed_types_return_400(self, client, override):
+        payload = {
+            "hero_hand": ["Ah", "Kd"],
+            "board": [],
+            "opponents": [{"range_keys": ["QQ"]}],
+        }
+        resp = post_calculate(client, {**payload, **override})
+        assert resp.status_code == 400
+        assert "error" in resp.get_json()
+
+    @pytest.mark.parametrize("payload", [[1], "text", 1])
+    def test_non_object_json_returns_400(self, client, payload):
+        assert post_calculate(client, payload).status_code == 400
+
+    def test_impossible_deal_returns_400(self, client):
+        resp = post_calculate(
+            client,
+            {
+                "hero_hand": ["Ah", "Kd"],
+                "board": [],
+                "opponents": [{"range_keys": ["AA"]}, {"range_keys": ["AA"]}],
+            },
+        )
+        assert resp.status_code == 400
+
+    def test_too_large_body_returns_413(self, client):
+        resp = post_calculate(client, {"hero_hand": ["A" * 20_000]})
+        assert resp.status_code == 413
+        assert "error" in resp.get_json()
+
+
+# ── セキュリティ関連のテスト ──────────────────────────────────────────────────
+
+
+class TestSecurity:
+    @pytest.mark.parametrize("path", ["/", "/stack-calculator", "/equity-calculator"])
+    def test_pages_comply_with_csp(self, client, path):
+        # CSP で禁止しているインラインの script / style / ハンドラを含まないこと
+        resp = client.get(path)
+        html = resp.get_data(as_text=True)
+        assert "unsafe-inline" not in resp.headers["Content-Security-Policy"]
+        assert "<script>" not in html
+        assert "onclick=" not in html
+        assert "style=" not in html
+
+    def test_client_ip_is_taken_from_last_forwarded_entry(self, client, caplog):
+        # 先頭は利用者が偽装できるため、API Gateway が付与した末尾の値を使う
+        with caplog.at_level("WARNING"):
+            client.post(
+                "/equity-calculator/calculate",
+                headers={"X-Forwarded-For": "1.1.1.1, 203.0.113.5"},
+            )
+        assert "ip=203.0.113.5" in caplog.text

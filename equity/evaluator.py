@@ -100,6 +100,16 @@ def batch_evaluate_7(hands: np.ndarray) -> np.ndarray:
     sc = rank_counts[np.arange(N)[:, None], order]  # 並べ替え後の枚数  (N, 13)
     sr = order  # 並べ替え後のランク   (N, 13)
 
+    # ── フォーカード・ツーペア用のキッカー ────────────────────────────────────
+    # 枚数順の並びでは「残ったペア」が単独の高いカードより前に来てしまうため、
+    # 役に使ったランクを除いた中での最高ランクを別途求める
+    row_idx = np.arange(N)
+    remaining_ranks = np.where(rank_present, np.arange(13), -1)  # (N, 13)
+    remaining_ranks[row_idx, sr[:, 0]] = -1
+    quads_kicker = remaining_ranks.max(axis=1)  # (N,)
+    remaining_ranks[row_idx, sr[:, 1]] = -1
+    two_pair_kicker = remaining_ranks.max(axis=1)  # (N,)
+
     # ── 役判定フラグ ──────────────────────────────────────────────────────────
     has_quads = sc[:, 0] == 4
     has_trips = sc[:, 0] == 3
@@ -132,7 +142,7 @@ def batch_evaluate_7(hands: np.ndarray) -> np.ndarray:
 
     # 2: ツーペア
     m = has_two_pair & ~has_trips
-    scores[m] = (np.int64(2) << 20) | _tb(sr[:, 0], sr[:, 1], sr[:, 2])[m]
+    scores[m] = (np.int64(2) << 20) | _tb(sr[:, 0], sr[:, 1], two_pair_kicker)[m]
 
     # 3: スリーカード
     m = has_trips & ~has_fh
@@ -153,7 +163,7 @@ def batch_evaluate_7(hands: np.ndarray) -> np.ndarray:
     scores[has_fh] = (np.int64(6) << 20) | _tb(sr[:, 0], sr[:, 1])[has_fh]
 
     # 7: フォーカード
-    scores[has_quads] = (np.int64(7) << 20) | _tb(sr[:, 0], sr[:, 1])[has_quads]
+    scores[has_quads] = (np.int64(7) << 20) | _tb(sr[:, 0], quads_kicker)[has_quads]
 
     # 8: ストレートフラッシュ
     scores[is_sf] = (np.int64(8) << 20) | flush_straight_top[is_sf].astype(np.int64)

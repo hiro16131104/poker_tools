@@ -1,4 +1,4 @@
-# AGENTS.md — Poker Tools
+# AGENTS.md — ポカツール
 
 AI エージェント（Claude Code など）がこのリポジトリで作業する際のガイドです。
 
@@ -11,7 +11,7 @@ Flask 3.x アプリを AWS Lambda（Lambda Web Adapter）上で動かす構成�
 
 - **言語 / ランタイム**: Python 3.12
 - **パッケージ管理**: Poetry
-- **フロントエンド**: Tailwind CSS (CDN)、Jinja2 テンプレート、日本語 UI
+- **フロントエンド**: Tailwind CSS v3（`npm run build:css` で生成した `static/css/tailwind.css` を配信）、Jinja2 テンプレート、日本語 UI
 - **インフラ**: AWS Lambda + API Gateway REST、Docker イメージで配信
 
 ---
@@ -46,6 +46,47 @@ poker_tools/
 
 ---
 
+## React への移行（進行中）
+
+Flask + Lambda から、ブラウザだけで動く静的サイト（`frontend/`）へ移行している。
+
+- **現状**: 画面は React 化済み。公開中なのは Flask 版で、配信先はまだ切り替えていない
+- **配信先**: S3 + CloudFront。`frontend/deploy.sh <dev|prod>` で任意のタイミングでデプロイする。直下の `deploy.sh` は Flask 版用
+- **セキュリティヘッダー**: `infra/site.yaml` で付与する。値は Flask 版の `set_security_headers` と同じ
+- **証明書**: CloudFront 用は us-east-1 に置く（`infra/certificate.yaml`）。Route 53 にある所有確認用の CNAME は自動更新に使うため削除しない
+- **切り替えが完了するまで Flask 版は削除しない**。画面や計算を変更するときは `frontend/` を対象とし、Flask 版は急ぎの修正だけにする
+
+```
+frontend/
+├── deploy.sh                 # デプロイスクリプト
+├── infra/                    # CloudFormation テンプレート（証明書 / S3・CloudFront）
+├── index.html
+├── src/
+│   ├── main.tsx              # ルート定義
+│   ├── components/           # 共通レイアウト・シートなど
+│   ├── equity/               # エクイティ計算（画面に依存しない。Web Worker で実行）
+│   └── pages/                # 画面（stack/ と equity/ は計算機ごとの部品）
+└── tests/                    # 計算・保存処理のテスト
+```
+
+- React + TypeScript + Vite + React Router。状態管理は React 標準の機能だけを使う
+- `src/equity/evaluator.ts` のスコアは `equity/evaluator.py` と同じ値になる
+- レンジ表は `RangeEditor` 1 つを、画面幅に応じて右カラムかシートに描画する
+- CSP を維持するため、インラインの script / style は使わない
+- `vite build --mode dev` でビルドすると、DEV バッジと noindex が付く
+
+```bash
+cd frontend
+npm ci
+npm run dev      # 開発サーバー (ポート 5173)
+npm test
+npm run build    # 型チェックとビルド (dist/)
+```
+
+以降の章は、特に断りがなければ Flask 版の説明。「画面設計」「作業完了前のレンダリング確認」「コーディング規約」のコメントの言語は `frontend/` にも適用する。
+
+---
+
 ## 実装済み機能
 
 | 機能 | ルート | 概要 |
@@ -73,7 +114,8 @@ poker_tools/
 
 - `hero_hand`: 必ず 2 枚
 - `board`: 0 / 3 / 4 / 5 枚
-- `opponents`: 1〜3 エントリ、各エントリに `range_keys` 必須
+- `opponents`: 1〜3 エントリ、各エントリに `range_keys` 必須（最大 169 個）
+- リクエストボディは最大 16 KB（超過時は 413）
 
 **レスポンス (JSON)**
 
@@ -116,8 +158,21 @@ poker_tools/
 
 - `calculate_equity(hero_hand, board, opponents) → (equity%, win_rate%, chop_rate%)`
 - 200,000 試行モンテカルロ（常時。網羅探索なし）
-- 対戦相手のハンド衝突は最大 30 回の再抽選で解消
+- 対戦相手のハンドが衝突した試行は、衝突がなくなるまで全員分をまとめて再抽選（分布の偏りを防ぐ）
+- 全員に重複なく配れない組み合わせは `ValueError`（API は 400）
 - ボード補充は `np.argsort(rand)` 順列 + `cumsum` トリックで除外カードをスキップ
+
+---
+
+## 画面設計
+
+スマホでの利用を主とし、PC でも使えるようにする。切り替えの境目は `md`（768px）。
+
+- **名称**: 画面の表示名は「ポカツール」。AWS リソース名・パッケージ名は `poker-tools` のまま変えない
+- **共通**: アプリ名とツールの切り替えは、画面幅によらずヘッダーに常時表示する。配色は `tailwind.config.js` の `brand` / `ground` / `ink` / `muted` / `line` / `zone` を使う。ボタンは高さ 44px 以上（13×13 のレンジ表とカード選択のマスを除く）
+- **スタック計算機**: スマホは結果を上部に固定した 1 カラム、PC は左に入力・右に結果と調整。入力値は端末内（localStorage の `stack-calculator`）に保存し、次に開いたときに復元する（最後の操作から 6 時間で破棄）
+- **エクイティ計算機**: スマホは結果と計算ボタンを下部に固定し、レンジ編集は `<dialog>` のシートで開く。PC は左に条件と結果、右にレンジ表。レンジ編集の DOM（`#range-editor`）は 1 つだけで、画面幅に応じて `#range-host` と `#range-dialog` の間を移動する
+- 入力を変えた後の古い計算結果は薄く表示し、再計算を促す
 
 ---
 
@@ -128,7 +183,7 @@ poker_tools/
 - `X-Frame-Options: DENY`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Content-Security-Policy`（Tailwind CDN・Google Fonts を許可）
+- `Content-Security-Policy`（Google Fonts のみ許可。インラインの script / style / `onclick` は禁止）
 - `Server` ヘッダーを削除（バージョン情報の秘匿）
 
 ---
@@ -151,6 +206,7 @@ poker_tools/
 - **メモリ**: 1770 MB
 - **タイムアウト**: 30 秒
 - **ウォームアップ**: EventBridge が 5 分ごとに Lambda を呼び出す（prod のみ ENABLED）
+- **スロットリング**: API Gateway で 20 リクエスト/秒、バースト 40（`MethodSettings`）
 - **ログ保持**: prod=90 日 / dev=14 日
 
 ### デプロイコマンド
@@ -166,10 +222,11 @@ poker_tools/
 ./deploy.sh prod
 
 # テストをスキップしてデプロイ
-./deploy.sh dev --skip-tests
+./deploy.sh dev --skip-tests  # prod では使用不可
 ```
 
-`deploy.sh` は isort → black → flake8 → pytest を自動実行してからデプロイする。
+`deploy.sh` は CSS ビルド → isort / black / flake8 のチェック → pytest を実行してからデプロイする（自動整形はしない）。
+prod は未コミットの変更があると中断する。
 
 ### Dockerfile
 
@@ -184,9 +241,13 @@ poker_tools/
 ```bash
 # 依存関係インストール
 poetry install
+npm ci
 
 # Flask 開発サーバー起動 (ポート 5050)
 python app.py
+
+# CSS の再ビルド（Tailwind のクラスを追加・変更したら実行してコミットする）
+npm run build:css
 
 # テスト
 poetry run pytest
@@ -196,6 +257,25 @@ poetry run isort .
 poetry run black .
 poetry run flake8 .
 ```
+
+---
+
+## 作業完了前のレンダリング確認（必須）
+
+画面に影響し得る変更（`templates/`・`static/`・`app.py`・API のレスポンスなど）をしたら、完了を報告する前に必ず実ブラウザでレンダリングして確認する。テストの成功だけで完了としない。
+
+1. Tailwind のクラスを変更した場合は、先に `npm run build:css` を実行する
+2. アプリを起動し、全ページを幅 320 / 360 / 390 / 768 / 1200px で表示する
+3. 初期表示だけでなく、操作後の状態も確認する
+   - 共通: ヘッダーのツール切り替え（現在のページの表示）
+   - スタック計算機: 数値入力、スタック調整、M 値の表示
+   - エクイティ計算機: カード選択モーダル、レンジ選択（スマホ幅ではモーダル）、相手 3 人での計算結果、エラー表示
+4. 次の不具合がないかを、スクリーンショットの目視とブラウザのコンソールで確認する
+   - 横はみ出し、要素の重なり、文字切れ、意図しない折り返し
+   - JS エラー、CSP 違反、読み込み失敗（404 など）
+5. 問題があれば修正して再確認し、確認した範囲と結果を報告する。確認できなかった項目も明記する
+
+スクリーンショットや確認用スクリプトはリポジトリに含めない。
 
 ---
 
