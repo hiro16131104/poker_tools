@@ -9,6 +9,8 @@ import { EquityResultPanel, type Outcome } from "./EquityResultPanel";
 import { OpponentList } from "./OpponentList";
 import { RangeEditor } from "./RangeEditor";
 import { RANGE_KEYS, type Range } from "./ranges";
+import type { ImageSource } from "./resultImage";
+import { ResultImageSheet } from "./ResultImageSheet";
 import { runEquity } from "./runEquity";
 
 const EMPTY_RANGE: Range = new Set();
@@ -38,6 +40,8 @@ export function EquityCalculator() {
   const [rangeSheetOpen, setRangeSheetOpen] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // 画像にする計算条件と結果（null ならシートを閉じる）
+  const [imageSource, setImageSource] = useState<ImageSource | null>(null);
 
   // レンジ表の置き場所（PC: 右カラム / スマホ: シート）
   const wide = useMediaQuery("(min-width: 768px)");
@@ -150,6 +154,7 @@ export function EquityCalculator() {
             missing={missing}
             calculating={calculating}
             onCalculate={calculate}
+            onSaveImage={(result) => setImageSource({ input, result })}
           />
         </div>
 
@@ -179,6 +184,19 @@ export function EquityCalculator() {
               setPickerTarget(null);
             }}
             onClose={() => setPickerTarget(null)}
+          />
+        )}
+      </Sheet>
+
+      <Sheet
+        open={imageSource !== null}
+        onClose={() => setImageSource(null)}
+        labelledBy="image-title"
+      >
+        {imageSource && (
+          <ResultImageSheet
+            source={imageSource}
+            onClose={() => setImageSource(null)}
           />
         )}
       </Sheet>
