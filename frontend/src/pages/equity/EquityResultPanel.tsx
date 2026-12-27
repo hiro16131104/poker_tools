@@ -1,4 +1,5 @@
-import { TRIALS, type EquityResult } from "../../equity/calculator";
+import type { EquityResult } from "../../equity/calculator";
+import { percentText, precisionText, TRIALS_TEXT } from "./resultText";
 
 /** 直近の計算の結果。inputKey は計算したときの入力を表す */
 export type Outcome =
@@ -13,14 +14,8 @@ interface Props {
   missing: readonly string[];
   calculating: boolean;
   onCalculate: () => void;
-}
-
-const TRIALS_TEXT = `${TRIALS / 10_000}万回`;
-
-/** エクイティの 95% 信頼区間の誤差幅（±1.96 * sqrt(p*(1-p)/N)） */
-function marginText(equity: number): string {
-  const p = equity / 100;
-  return `±${(1.96 * Math.sqrt((p * (1 - p)) / TRIALS) * 100).toFixed(2)}%`;
+  /** 保存用の画像を開く */
+  onSaveImage: (result: EquityResult) => void;
 }
 
 /** 計算結果と計算ボタン（スマホでは画面下部に固定し、PC でも画面外に出ないよう追従させる） */
@@ -30,6 +25,7 @@ export function EquityResultPanel({
   missing,
   calculating,
   onCalculate,
+  onSaveImage,
 }: Props) {
   const isCurrent = outcome?.inputKey === inputKey;
   const result = outcome && "result" in outcome ? outcome.result : null;
@@ -40,12 +36,8 @@ export function EquityResultPanel({
   if (calculating) status = `${TRIALS_TEXT}のシミュレーションを実行しています`;
   else if (missing.length) status = `未入力: ${missing.join("、")}`;
   else if (error) status = error;
-  else if (result && isCurrent)
-    status = `${TRIALS_TEXT}の試行による近似値（誤差の目安 ${marginText(result.equity)}）`;
+  else if (result && isCurrent) status = precisionText(result.equity);
   else if (result) status = "入力が変わりました。もう一度計算してください";
-
-  const format = (value?: number) =>
-    value === undefined ? "--.-%" : `${value.toFixed(1)}%`;
 
   return (
     <section
@@ -60,17 +52,21 @@ export function EquityResultPanel({
           <div>
             <p className="text-xs text-brand-100">エクイティ</p>
             <p className="text-3xl font-bold leading-none tabular-nums md:mt-1 md:text-4xl lg:text-5xl">
-              {format(result?.equity)}
+              {percentText(result?.equity)}
             </p>
           </div>
           <dl className="grid grid-cols-[auto_auto] gap-x-1.5 whitespace-nowrap text-xs leading-snug tabular-nums md:gap-x-3 md:text-sm">
             <dt className="text-brand-100">勝率</dt>
-            <dd className="text-right font-bold">{format(result?.winRate)}</dd>
+            <dd className="text-right font-bold">
+              {percentText(result?.winRate)}
+            </dd>
             <dt className="text-brand-100">
               <span className="md:hidden">分け</span>
               <span className="hidden md:inline">チョップ率</span>
             </dt>
-            <dd className="text-right font-bold">{format(result?.chopRate)}</dd>
+            <dd className="text-right font-bold">
+              {percentText(result?.chopRate)}
+            </dd>
           </dl>
         </div>
         <button
@@ -82,12 +78,24 @@ export function EquityResultPanel({
           {calculating ? "計算中…" : "計算する"}
         </button>
       </div>
-      <p
-        role="status"
-        className={`mt-2 min-h-[1.25rem] text-xs leading-5 ${error && !calculating ? "text-zone-danger" : "text-brand-100"}`}
-      >
-        {status}
-      </p>
+      <div className="mt-2 flex items-center justify-between gap-3 md:block">
+        <p
+          role="status"
+          className={`min-h-[1.25rem] min-w-0 text-xs leading-5 ${error && !calculating ? "text-zone-danger" : "text-brand-100"}`}
+        >
+          {status}
+        </p>
+        {/* 条件と結果が食い違わないよう、現在の入力の結果があるときだけ表示する */}
+        {result && isCurrent && !calculating && (
+          <button
+            type="button"
+            className="h-11 shrink-0 whitespace-nowrap rounded-xl border border-brand-200 px-3 text-sm font-bold transition-colors hover:bg-white/15 md:mt-2 md:w-full"
+            onClick={() => onSaveImage(result)}
+          >
+            画像を保存
+          </button>
+        )}
+      </div>
     </section>
   );
 }
