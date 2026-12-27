@@ -2,10 +2,15 @@ import logging
 import os
 
 from flask import Flask, jsonify, render_template, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from equity.calculator import calculate_equity
 
 app = Flask(__name__)
+# API Gateway が X-Forwarded-For の末尾に付与するクライアント IP を remote_addr に反映する
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=0)
+# リクエストボディの上限（全レンジを 3 人分指定しても 4 KB 程度）
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 
 # ── ロギング設定 ──────────────────────────────────────────────────────────
 logging.basicConfig(level=logging.INFO)
@@ -14,15 +19,20 @@ logger = logging.getLogger(__name__)
 _VALID_RANKS = set("AKQJT98765432")
 _VALID_SUITS = set("shdc")
 _VALID_RANGE_KEY_SUFFIXES = {"s", "o"}
+_MAX_RANGE_KEYS = 169  # 13×13 マトリックスの全セル数
 
 
-def _is_valid_card(s: str) -> bool:
+def _is_valid_card(s: object) -> bool:
     """カード文字列が正しい形式かどうかを検証する。"""
+    if not isinstance(s, str):
+        return False
     return len(s) == 2 and s[0] in _VALID_RANKS and s[1] in _VALID_SUITS
 
 
-def _is_valid_range_key(key: str) -> bool:
+def _is_valid_range_key(key: object) -> bool:
     """レンジキーが正しい形式かどうかを検証する。"""
+    if not isinstance(key, str):
+        return False
     if len(key) == 2:
         # ポケットペア (例: "AA") — 2文字が同じランクであること
         return key[0] in _VALID_RANKS and key[0] == key[1]
@@ -46,8 +56,8 @@ def set_security_headers(response):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "script-src 'self'; "
+        "style-src 'self' https://fonts.googleapis.com; "
         "font-src https://fonts.gstatic.com; "
         "img-src 'self' data:; "
         "connect-src 'self'"
@@ -55,6 +65,13 @@ def set_security_headers(response):
     # フレームワークのバージョン情報を隠す
     response.headers.pop("Server", None)
     return response
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    """ボディサイズの上限超過を JSON で返す。"""
+    logger.warning("リクエストサイズが上限を超過 (ip=%s)", request.remote_addr)
+    return jsonify({"error": "Request body is too large."}), 413
 
 
 @app.context_processor
@@ -80,7 +97,7 @@ def equity_calculator():
 @app.route("/equity-calculator/calculate", methods=["POST"])
 def equity_calculator_calculate():
     data = request.get_json(silent=True)
-    if not data:
+    if not isinstance(data, dict) or not data:
         logger.warning(
             "不正なリクエスト: JSON のパースに失敗 (ip=%s)", request.remote_addr
         )
@@ -89,6 +106,20 @@ def equity_calculator_calculate():
     hero_hand = data.get("hero_hand", [])
     board = data.get("board", [])
     opponents = data.get("opponents", [])
+
+    # ── 型のバリデーション ────────────────────────────────────────────────────
+    for name, value in (
+        ("hero_hand", hero_hand),
+        ("board", board),
+        ("opponents", opponents),
+    ):
+        if not isinstance(value, list):
+            logger.warning(
+                "バリデーションエラー: %s が配列ではない (ip=%s)",
+                name,
+                request.remote_addr,
+            )
+            return jsonify({"error": f"{name} must be an array."}), 400
 
     # ── 基本バリデーション ────────────────────────────────────────────────────
     if len(hero_hand) != 2:
@@ -110,6 +141,26 @@ def equity_calculator_calculate():
         return jsonify({"error": "opponents must have 1 to 3 entries."}), 400
 
     for i, opp in enumerate(opponents):
+        if not isinstance(opp, dict) or not isinstance(opp.get("range_keys", []), list):
+            logger.warning(
+                "バリデーションエラー: opponents[%d] の形式が不正 (ip=%s)",
+                i,
+                request.remote_addr,
+            )
+            return (
+                jsonify({"error": f"opponents[{i}].range_keys must be an array."}),
+                400,
+            )
+        if len(opp.get("range_keys", [])) > _MAX_RANGE_KEYS:
+            logger.warning(
+                "バリデーションエラー: opponents[%d].range_keys が多すぎる (ip=%s)",
+                i,
+                request.remote_addr,
+            )
+            return (
+                jsonify({"error": f"opponents[{i}].range_keys has too many entries."}),
+                400,
+            )
         if not opp.get("range_keys"):
             logger.warning(
                 "バリデーションエラー: opponents[%d].range_keys が空 (ip=%s)",
@@ -122,7 +173,7 @@ def equity_calculator_calculate():
     for card in hero_hand:
         if not _is_valid_card(card):
             logger.warning(
-                "バリデーションエラー: 不正なカード文字列 '%s' (ip=%s)",
+                "バリデーションエラー: 不正なカード文字列 %r (ip=%s)",
                 card,
                 request.remote_addr,
             )
@@ -130,7 +181,7 @@ def equity_calculator_calculate():
     for card in board:
         if not _is_valid_card(card):
             logger.warning(
-                "バリデーションエラー: 不正なカード文字列 '%s' (ip=%s)",
+                "バリデーションエラー: 不正なカード文字列 %r (ip=%s)",
                 card,
                 request.remote_addr,
             )
@@ -141,7 +192,7 @@ def equity_calculator_calculate():
         for key in opp["range_keys"]:
             if not _is_valid_range_key(key):
                 logger.warning(
-                    "バリデーションエラー: 不正なレンジキー '%s' (ip=%s)",
+                    "バリデーションエラー: 不正なレンジキー %r (ip=%s)",
                     key,
                     request.remote_addr,
                 )

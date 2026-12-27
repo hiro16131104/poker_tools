@@ -1,0 +1,132 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Poker Tools - Static site on S3 + CloudFront
+
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [dev, prod]
+  DomainName:
+    Type: String
+  CertificateArn:
+    Type: String
+    Description: Certificate in us-east-1 (output of certificate.yaml)
+
+Resources:
+  # ── ファイルの保管場所（CloudFront 以外からは読めない）────────
+  Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${Bucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "poker-tools-${Environment}"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # ── 画面の URL（拡張子なし）には index.html を返す ─────────────
+  # どの画面を表示するかは、ブラウザ側の React Router が決める
+  RewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "poker-tools-rewrite-${Environment}"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serve index.html for page URLs
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          const request = event.request;
+          if (!request.uri.includes(".")) request.uri = "/index.html";
+          return request;
+        }
+
+  # ── セキュリティヘッダー ─────────────────────────────────────
+  ResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "poker-tools-${Environment}"
+        SecurityHeadersConfig:
+          # Google Fonts のみ許可し、インラインの script / style は禁止する
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: >-
+              default-src 'self';
+              script-src 'self';
+              style-src 'self' https://fonts.googleapis.com;
+              font-src https://fonts.gstatic.com;
+              img-src 'self' data:;
+              connect-src 'self'
+          FrameOptions:
+            Override: true
+            FrameOption: DENY
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            Override: true
+            ReferrerPolicy: strict-origin-when-cross-origin
+
+  # ── 配信 ─────────────────────────────────────────────────────
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: !Sub "poker-tools-${Environment}"
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        # 日本を含む地域から配信する（南米などの割高な地域は除く）
+        PriceClass: PriceClass_200
+        Aliases:
+          - !Ref DomainName
+        ViewerCertificate:
+          AcmCertificateArn: !Ref CertificateArn
+          MinimumProtocolVersion: TLSv1.2_2021
+          SslSupportMethod: sni-only
+        Origins:
+          - Id: s3
+            DomainName: !GetAtt Bucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig: {}
+        DefaultCacheBehavior:
+          TargetOriginId: s3
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          # AWS 管理ポリシー CachingOptimized。
+          # キャッシュ期間は、deploy.sh がファイルごとに付ける Cache-Control に従う
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref ResponseHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt RewriteFunction.FunctionARN
+
+Outputs:
+  BucketName:
+    Value: !Ref Bucket
+  DistributionDomain:
+    Description: CloudFront の URL（DNS の切り替え前の確認と、切り替え先の指定に使う）
+    Value: !GetAtt Distribution.DomainName

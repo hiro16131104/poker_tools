@@ -86,8 +86,12 @@ def expand_range_key(key: str) -> list[tuple[int, int]]:
 
 
 def expand_range_keys(keys: list[str]) -> list[tuple[int, int]]:
-    """レンジキーのリストを全組み合わせに展開する。"""
-    combos: list[tuple[int, int]] = []
-    for key in keys:
-        combos.extend(expand_range_key(key))
-    return combos
+    """
+    レンジキーのリストを全組み合わせに展開する。
+    同じコンボ ("AKs" と "KAs" など) は 1 つにまとめ、抽選確率の偏りを防ぐ。
+    """
+    combos: dict[tuple[int, int], None] = {}
+    for key in dict.fromkeys(keys):
+        for c1, c2 in expand_range_key(key):
+            combos[(max(c1, c2), min(c1, c2))] = None
+    return list(combos)

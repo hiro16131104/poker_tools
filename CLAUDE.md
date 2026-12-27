@@ -1,3 +1,3 @@
-# CLAUDE.md — Poker Tools
+# CLAUDE.md — ポカツール
 
 @AGENTS.md

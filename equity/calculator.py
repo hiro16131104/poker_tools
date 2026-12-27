@@ -19,6 +19,46 @@ from .range_parser import card_str_to_id, expand_range_keys
 N_TRIALS = 200_000
 
 
+def _has_disjoint_hands(ranges: list[np.ndarray]) -> bool:
+    """全員にカードの重複なくハンドを配れる組み合わせが存在するかを判定する。"""
+    # 候補の少ないレンジから順に割り当て、探索量を抑える
+    ordered = sorted((r.tolist() for r in ranges), key=len)
+
+    def _assign(i: int, used: frozenset[int]) -> bool:
+        if i == len(ordered):
+            return True
+        return any(
+            c1 not in used and c2 not in used and _assign(i + 1, used | {c1, c2})
+            for c1, c2 in ordered[i]
+        )
+
+    return _assign(0, frozenset())
+
+
+def _sample_opponent_hands(ranges: list[np.ndarray], n: int) -> list[np.ndarray]:
+    """
+    カードの重複がない組み合わせの中から、全員分のハンドを等確率で n 試行分選ぶ。
+
+    重複した試行は全員分をまとめて引き直す。後の相手だけを引き直すと、
+    入力順によって分布が偏るため。
+    事前に _has_disjoint_hands で解の存在を確認しておくこと（無限ループ防止）。
+    """
+    hands = [r[np.random.randint(0, len(r), n)] for r in ranges]
+    pending = np.arange(n)  # 重複の有無が未確認の試行番号
+    while True:
+        conflict = np.zeros(len(pending), dtype=bool)
+        for i, hand in enumerate(hands):
+            for prev in hands[:i]:
+                cur_cards = hand[pending][:, :, None]
+                prev_cards = prev[pending][:, None, :]
+                conflict |= (cur_cards == prev_cards).any(axis=(1, 2))
+        pending = pending[conflict]
+        if len(pending) == 0:
+            return hands
+        for hand, r in zip(hands, ranges):
+            hand[pending] = r[np.random.randint(0, len(r), len(pending))]
+
+
 def calculate_equity(
     hero_hand: list[str],
     board: list[str],
@@ -57,25 +97,10 @@ def calculate_equity(
             raise ValueError("Opponent range is empty after filtering dead cards.")
         ranges_filtered.append(np.array(valid, dtype=np.int32))  # (M, 2)
 
-    # ── 各対戦相手のハンドを無作為に選択（先に確定した相手との重複を解消） ──
-    opp_hands: list[np.ndarray] = []
-    for r in ranges_filtered:
-        idx = np.random.randint(0, len(r), N)
-        hand = r[idx]  # (N, 2)
-        # 先に確定した全相手のカードと重複している試行を最大 30 回再抽選する
-        for _ in range(30):
-            if not opp_hands:
-                break
-            conflict = np.zeros(N, dtype=bool)
-            for prev in opp_hands:
-                conflict |= (hand[:, 0:1] == prev).any(axis=1) | (
-                    hand[:, 1:2] == prev
-                ).any(axis=1)
-            n_conf = int(conflict.sum())
-            if n_conf == 0:
-                break
-            hand[conflict] = r[np.random.randint(0, len(r), n_conf)]
-        opp_hands.append(hand)
+    # ── 各対戦相手のハンドを、カードが重複しない組み合わせから無作為に選択 ──
+    if not _has_disjoint_hands(ranges_filtered):
+        raise ValueError("Opponent ranges cannot be dealt without sharing cards.")
+    opp_hands = _sample_opponent_hands(ranges_filtered, N)
 
     # ── ヒーローとボードのカードを除いたデッキを構築 ─────────────────────────
     base_deck = np.array([c for c in range(52) if c not in fixed_used], dtype=np.int32)

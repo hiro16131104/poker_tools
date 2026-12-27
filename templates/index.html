@@ -1,50 +1,62 @@
-{% extends "base.html" %} {% block title %}Poker Tools{% endblock %} {% block
+{% extends "base.html" %} {% block title %}ポカツール｜ポーカー計算ツール{% endblock %} {% block
 description
 %}ポーカープレイヤーのための便利ツール集。BB換算・M値計算など、テーブルでの戦略的判断をサポートするツールを無料で提供しています。{%
 endblock %} {% block content %}
-<div>
-  <h1 class="text-xl font-bold mb-1">ツール一覧</h1>
-  <p class="text-sm text-gray-500 mb-4">使いたいツールを選択してください。</p>
+<h1 class="mb-3 text-xl font-bold md:text-2xl">ツール一覧</h1>
 
-  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-    <!-- スタック計算機 -->
-    <a
-      href="{{ url_for('stack_calculator') }}"
-      class="block bg-white rounded-xl border border-gray-200 shadow-sm p-4 hover:shadow-md hover:border-indigo-300 transition-all group"
+<div class="grid gap-4 md:grid-cols-2">
+  <!-- スタック計算機 -->
+  <a
+    href="{{ url_for('stack_calculator') }}"
+    class="group overflow-hidden rounded-2xl border border-line bg-white transition-colors hover:border-brand-600"
+  >
+    <!-- M 値ゲージの図 -->
+    <div
+      aria-hidden="true"
+      class="flex h-32 items-center justify-center gap-1.5 bg-brand-800 px-8 md:h-44"
     >
-      <div
-        class="w-9 h-9 bg-indigo-100 rounded-lg flex items-center justify-center mb-2"
-      >
-        <span class="text-indigo-700 font-bold text-sm">BB</span>
-      </div>
-      <h2
-        class="font-bold text-gray-800 mb-1 group-hover:text-indigo-700 transition-colors"
-      >
+      <span class="h-4 flex-1 rounded-l-full bg-zone-danger"></span>
+      <span class="h-7 flex-1 bg-zone-push"></span>
+      <span class="h-11 flex-1 bg-zone-caution"></span>
+      <span class="h-16 flex-1 rounded-r-lg bg-zone-safe"></span>
+    </div>
+    <div class="p-4">
+      <h2 class="text-lg font-bold group-hover:text-brand-600">
         スタック計算機
       </h2>
-      <p class="text-sm text-gray-500">
-        BB換算・M値をリアルタイムで計算し、戦略的判断をサポート。
+      <p class="mt-1 text-sm text-muted">
+        スタックとブラインドから、BB換算とM値をその場で計算します。
       </p>
-    </a>
-    <!-- エクイティ計算機 -->
-    <a
-      href="{{ url_for('equity_calculator') }}"
-      class="block bg-white rounded-xl border border-gray-200 shadow-sm p-4 hover:shadow-md hover:border-indigo-300 transition-all group"
+    </div>
+  </a>
+
+  <!-- エクイティ計算機 -->
+  <a
+    href="{{ url_for('equity_calculator') }}"
+    class="group overflow-hidden rounded-2xl border border-line bg-white transition-colors hover:border-brand-600"
+  >
+    <!-- ハンドの図 -->
+    <div
+      aria-hidden="true"
+      class="flex h-32 items-center justify-center gap-2 bg-brand-800 md:h-44"
     >
-      <div
-        class="w-9 h-9 bg-green-100 rounded-lg flex items-center justify-center mb-2"
+      <span
+        class="flex h-20 w-14 -rotate-6 flex-col items-center justify-center rounded-lg bg-white text-2xl font-bold leading-none text-gray-900"
+        >A<span>♠</span></span
       >
-        <span class="text-green-700 font-bold text-sm">EQ</span>
-      </div>
-      <h2
-        class="font-bold text-gray-800 mb-1 group-hover:text-indigo-700 transition-colors"
+      <span
+        class="flex h-20 w-14 rotate-6 flex-col items-center justify-center rounded-lg bg-white text-2xl font-bold leading-none text-red-600"
+        >K<span>♥</span></span
       >
+    </div>
+    <div class="p-4">
+      <h2 class="text-lg font-bold group-hover:text-brand-600">
         エクイティ計算機
       </h2>
-      <p class="text-sm text-gray-500">
-        ハンドとレンジを入力し、エクイティ・勝率・チョップ率をモンテカルロ法で計算。
+      <p class="mt-1 text-sm text-muted">
+        自分のハンドと相手のレンジから、エクイティ・勝率・チョップ率を計算します。
       </p>
-    </a>
-  </div>
+    </div>
+  </a>
 </div>
 {% endblock %}
