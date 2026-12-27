@@ -195,7 +195,7 @@ function buildMatrix(oppNum, rootId) {
   previewWrap.onclick = () => openRangePicker(oppNum);
 
   const previewGrid = document.createElement('div');
-  previewGrid.className = 'grid grid-cols-[repeat(13,1fr)] gap-px w-full';
+  previewGrid.className = 'grid grid-cols-[repeat(13,minmax(0,1fr))] gap-px w-full';
   previewGrid.id = `opp${oppNum}-preview-grid`;
 
   for (let ri = 0; ri < 13; ri++) {
@@ -218,7 +218,7 @@ function buildMatrix(oppNum, rootId) {
   wrapper.className = 'overflow-x-auto select-none hidden sm:block';
 
   const grid = document.createElement('div');
-  grid.className = 'grid grid-cols-[repeat(13,1fr)] gap-px w-full';
+  grid.className = 'grid grid-cols-[repeat(13,minmax(0,1fr))] gap-px w-full';
   grid.id = `opp${oppNum}-grid`;
   grid.style.minWidth = '280px';
 
@@ -506,22 +506,28 @@ function setNumOpponents(n) {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function updateCalcButton() {
   const heroReady = heroCards[0] && heroCards[1];
-  const opp1Ready = oppRanges[1].size > 0;
+  // レンジが未入力の相手番号（表示中の相手のみ）
+  const missingOpps = [];
+  for (let i = 1; i <= numOpponents; i++) {
+    if (oppRanges[i].size === 0) missingOpps.push(i);
+  }
+  const rangesReady = missingOpps.length === 0;
+  const missingLabel = missingOpps.map(i => `相手${i}`).join('・');
   const btn  = document.getElementById('calc-btn');
   const hint = document.getElementById('calc-hint');
 
-  if (heroReady && opp1Ready) {
+  if (heroReady && rangesReady) {
     btn.disabled = false;
     hint.textContent = '';
   } else {
     btn.disabled = true;
     // 未入力項目に応じてヒントメッセージを表示する
-    if (!heroReady && !opp1Ready) {
-      hint.textContent = 'ハンド2枚と相手1のレンジを入力してください。';
+    if (!heroReady && !rangesReady) {
+      hint.textContent = `ハンド2枚と${missingLabel}のレンジを入力してください。`;
     } else if (!heroReady) {
       hint.textContent = 'あなたのハンドを2枚選択してください。';
     } else {
-      hint.textContent = '相手1 のレンジを1コンボ以上選択してください。';
+      hint.textContent = `${missingLabel}のレンジを1コンボ以上選択してください。`;
     }
   }
 }
@@ -529,6 +535,14 @@ function updateCalcButton() {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // エクイティ計算
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 画面操作だけで起こり得る API エラーの日本語表示
+const ERROR_MESSAGES = {
+  'Opponent range is empty after filtering dead cards.':
+    '使用済みのカードを除くと、相手のレンジに該当するハンドが残りません。',
+  'Opponent ranges cannot be dealt without sharing cards.':
+    'カードが足りず、全員に重複なくハンドを配れない組み合わせです。レンジを見直してください。',
+};
+
 async function runCalculation() {
   const btn = document.getElementById('calc-btn');
   const label = document.getElementById('calc-label');
@@ -541,12 +555,10 @@ async function runCalculation() {
   spinner.classList.remove('hidden');
   errEl.classList.add('hidden');
 
-  // 有効な相手のみリクエストに含める
+  // 全員分のレンジが揃っていることは updateCalcButton で保証している
   const opponents = [];
   for (let i = 1; i <= numOpponents; i++) {
-    if (oppRanges[i].size > 0) {
-      opponents.push({ range_keys: [...oppRanges[i]] });
-    }
+    opponents.push({ range_keys: [...oppRanges[i]] });
   }
 
   const body = {
@@ -564,7 +576,7 @@ async function runCalculation() {
     const data = await res.json();
 
     if (!res.ok) {
-      errEl.textContent = data.error || '計算に失敗しました。';
+      errEl.textContent = ERROR_MESSAGES[data.error] || data.error || '計算に失敗しました。';
       errEl.classList.remove('hidden');
       setResults(null);
     } else {
@@ -585,10 +597,10 @@ async function runCalculation() {
 
 // 計算結果を画面に反映する
 function setResults(data) {
-  const fmt = v => `${v.toFixed(2)}%`;
-  document.getElementById('result-equity').textContent = data ? fmt(data.equity)    : '--.--%';
-  document.getElementById('result-win').textContent    = data ? fmt(data.win_rate)  : '--.--%';
-  document.getElementById('result-chop').textContent   = data ? fmt(data.chop_rate) : '--.--%';
+  const fmt = v => `${v.toFixed(1)}%`;
+  document.getElementById('result-equity').textContent = data ? fmt(data.equity)    : '--.-%';
+  document.getElementById('result-win').textContent    = data ? fmt(data.win_rate)  : '--.-%';
+  document.getElementById('result-chop').textContent   = data ? fmt(data.chop_rate) : '--.-%';
 
   // エクイティの95%信頼区間の誤差幅 (±1.96 * sqrt(p*(1-p)/N)) を表示する
   const marginEl = document.getElementById('result-margin');
@@ -606,6 +618,19 @@ function setResults(data) {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // 初期化
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+// data-action 属性を持つボタンの処理（CSP でインラインハンドラを禁止しているため）
+const ACTIONS = {
+  'open-picker': el => openPicker(el.dataset.target),
+  'close-picker': closePicker,
+  'confirm-picker': confirmPicker,
+  'close-range-picker': closeRangePicker,
+  'set-opponents': el => setNumOpponents(Number(el.dataset.count)),
+  'calculate': runCalculation,
+};
+document.querySelectorAll('[data-action]').forEach(el => {
+  el.addEventListener('click', () => ACTIONS[el.dataset.action](el));
+});
 
 // モーダルの背景クリックでピッカーを閉じる
 document.getElementById('picker-modal').addEventListener('click', e => {

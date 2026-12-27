@@ -8,14 +8,13 @@
 - BB換算・M値をリアルタイムで計算
 - SB / BB / アンティ単位でのスタック増減ボタン
 - M値に応じたゾーン表示（通常 / 要アグレッション / プッシュフォールド / 危機的）
-- アンティのON/OFF状態をブラウザに保存
+- アンティのON/OFF切り替え
 
 ### エクイティ計算機
 - ヒーローハンド vs 相手レンジのエクイティをモンテカルロ法で計算
-- 1〜2人の相手に対応
+- 1〜3人の相手に対応
 - フロップ・ターン・リバーのボードカード指定可能
 - 13×13レンジマトリクスでドラッグ操作によるレンジ選択
-- プリセットボタン（上位5% / 10% / 20% / 30%）
 - 勝率・チョップ率・エクイティを表示
 
 ## 技術スタック
@@ -24,7 +23,7 @@
 |------|------|
 | 言語 | Python 3.12 |
 | フレームワーク | Flask 3.x |
-| フロントエンド | Tailwind CSS (CDN), Vanilla JS |
+| フロントエンド | Tailwind CSS v3（ビルド済み CSS を配信）, Vanilla JS |
 | パッケージ管理 | Poetry |
 | インフラ | AWS Lambda + API Gateway (Lambda Web Adapter) |
 | コンテナ | Docker (multi-stage build) |
@@ -35,6 +34,7 @@
 ### 前提条件
 - Python 3.12+
 - Poetry
+- Node.js / npm（Tailwind CSS のビルド用）
 - Docker
 
 ### セットアップ
@@ -42,12 +42,21 @@
 ```bash
 # 依存関係のインストール
 poetry install
+npm ci
 
 # 開発サーバー起動（Flask built-in）
 poetry run flask run
 ```
 
 ブラウザで `http://localhost:5000` を開いてください。
+
+### CSS のビルド
+
+テンプレートや JS で Tailwind のクラスを追加・変更したら、CSS を再ビルドしてコミットしてください。
+
+```bash
+npm run build:css
+```
 
 ### Docker でローカル起動
 
@@ -80,7 +89,9 @@ poetry run pytest
 ./deploy.sh prod
 ```
 
-デプロイ前に自動でコードのフォーマット（isort / black）とリント（flake8）が実行されます。
+デプロイ前に CSS のビルド、フォーマット・リントのチェック（isort / black / flake8）、テストが実行されます。ソースの自動整形は行いません。
+
+本番環境では、未コミットの変更がある場合と `--skip-tests` を付けた場合は中断します。
 
 ## プロジェクト構成
 
@@ -98,7 +109,8 @@ poker_tools/
 │   └── equity_calculator.html
 ├── static/
 │   ├── css/
-│   │   └── equity_calculator.css
+│   │   ├── equity_calculator.css
+│   │   └── tailwind.css    # ビルド生成物（直接編集しない）
 │   └── js/
 │       ├── base.js         # ハンバーガーメニュー
 │       ├── stack_calculator.js

@@ -188,6 +188,24 @@ class TestHandRanking:
         quads_q = self._score("As", "Ah", "Ad", "Ac", "Qs", "Jd", "Tc")
         assert quads_k > quads_q
 
+    def test_quads_kicker_ignores_lower_pair(self):
+        # 2222 + 33 + A: キッカーは 3 ではなく A
+        ace = self._score("2s", "2h", "2d", "2c", "3s", "3h", "Ad")
+        king = self._score("2s", "2h", "2d", "2c", "3s", "3h", "Kd")
+        assert ace > king
+
+    def test_three_pairs_kicker_ignores_third_pair(self):
+        # 99 88 77 + A: キッカーは 7 ではなく A
+        ace = self._score("9s", "9h", "8s", "8h", "7s", "7h", "Ad")
+        king = self._score("9s", "9h", "8s", "8h", "7s", "7h", "Kd")
+        assert ace > king
+
+    def test_three_pairs_third_pair_is_kicker_when_highest(self):
+        # 99 88 77 + 2 と 99 88 7 + 3 2: どちらもキッカーは 7 で同点
+        three_pairs = self._score("9s", "9h", "8s", "8h", "7s", "7h", "2d")
+        two_pairs = self._score("9s", "9h", "8s", "8h", "7s", "3h", "2d")
+        assert three_pairs == two_pairs
+
     def test_same_hand_equal_score(self):
         # 同じカードIDの組み合わせは同じスコア
         hand = make_hand("As", "Ah", "Ad", "Ac", "Ks", "Qd", "Jc")

@@ -5,10 +5,11 @@
 # Usage:
 #   ./deploy.sh local        # Docker でローカル起動（ポート 8080）
 #   ./deploy.sh dev          # 開発環境へデプロイ
-#   ./deploy.sh prod         # 本番環境へデプロイ
+#   ./deploy.sh prod         # 本番環境へデプロイ（未コミットの変更があると中断）
 #
 # 前提条件:
 #   - Docker が起動済み
+#   - Node.js / npm がインストール済み（Tailwind CSS のビルド用）
 #   - AWS CLI がインストール・設定済み（dev/prod のみ）
 #   - SAM CLI がインストール済み（dev/prod のみ）
 # ==============================================================
@@ -37,17 +38,34 @@ if [[ "$ENV" != "local" && "$ENV" != "dev" && "$ENV" != "prod" ]]; then
     exit 1
 fi
 
-# ── コードフォーマット ───────────────────────────────────────────
+# ── 本番デプロイの前提条件 ───────────────────────────────────────
+if [[ "$ENV" == "prod" && "$SKIP_TESTS" == "true" ]]; then
+    echo "Error: 本番環境では --skip-tests を使用できません。"
+    exit 1
+fi
+
+# ── CSS ビルド・コードチェック ───────────────────────────────────
+# ソースの自動整形は行わない（意図しない変更がデプロイに混入するのを防ぐ）
 echo "======================================================"
-echo "  コードフォーマット"
+echo "  CSS ビルド・コードチェック"
 echo "======================================================"
 echo ""
-echo "[0/2] isort & black を実行..."
-poetry run isort .
-poetry run black .
+echo "[0/2] Tailwind CSS をビルド..."
+npm ci --no-audit --no-fund
+npm run build:css
 echo "      OK"
 echo ""
-echo "[0/2] flake8 を実行..."
+
+# コミット済みの内容だけを本番へ出す（CSS の再ビルド漏れもここで検出する）
+if [[ "$ENV" == "prod" && -n "$(git status --porcelain)" ]]; then
+    echo "Error: 未コミットの変更があります。コミットしてから本番へデプロイしてください。"
+    git status --short
+    exit 1
+fi
+
+echo "[0/2] isort & black & flake8 でチェック..."
+poetry run isort --check-only .
+poetry run black --check .
 poetry run flake8 .
 echo "      OK"
 echo ""

@@ -11,7 +11,7 @@ Flask 3.x アプリを AWS Lambda（Lambda Web Adapter）上で動かす構成�
 
 - **言語 / ランタイム**: Python 3.12
 - **パッケージ管理**: Poetry
-- **フロントエンド**: Tailwind CSS (CDN)、Jinja2 テンプレート、日本語 UI
+- **フロントエンド**: Tailwind CSS v3（`npm run build:css` で生成した `static/css/tailwind.css` を配信）、Jinja2 テンプレート、日本語 UI
 - **インフラ**: AWS Lambda + API Gateway REST、Docker イメージで配信
 
 ---
@@ -73,7 +73,8 @@ poker_tools/
 
 - `hero_hand`: 必ず 2 枚
 - `board`: 0 / 3 / 4 / 5 枚
-- `opponents`: 1〜3 エントリ、各エントリに `range_keys` 必須
+- `opponents`: 1〜3 エントリ、各エントリに `range_keys` 必須（最大 169 個）
+- リクエストボディは最大 16 KB（超過時は 413）
 
 **レスポンス (JSON)**
 
@@ -116,7 +117,8 @@ poker_tools/
 
 - `calculate_equity(hero_hand, board, opponents) → (equity%, win_rate%, chop_rate%)`
 - 200,000 試行モンテカルロ（常時。網羅探索なし）
-- 対戦相手のハンド衝突は最大 30 回の再抽選で解消
+- 対戦相手のハンドが衝突した試行は、衝突がなくなるまで全員分をまとめて再抽選（分布の偏りを防ぐ）
+- 全員に重複なく配れない組み合わせは `ValueError`（API は 400）
 - ボード補充は `np.argsort(rand)` 順列 + `cumsum` トリックで除外カードをスキップ
 
 ---
@@ -128,7 +130,7 @@ poker_tools/
 - `X-Frame-Options: DENY`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Content-Security-Policy`（Tailwind CDN・Google Fonts を許可）
+- `Content-Security-Policy`（Google Fonts のみ許可。インラインの script / style / `onclick` は禁止）
 - `Server` ヘッダーを削除（バージョン情報の秘匿）
 
 ---
@@ -151,6 +153,7 @@ poker_tools/
 - **メモリ**: 1770 MB
 - **タイムアウト**: 30 秒
 - **ウォームアップ**: EventBridge が 5 分ごとに Lambda を呼び出す（prod のみ ENABLED）
+- **スロットリング**: API Gateway で 20 リクエスト/秒、バースト 40（`MethodSettings`）
 - **ログ保持**: prod=90 日 / dev=14 日
 
 ### デプロイコマンド
@@ -166,10 +169,11 @@ poker_tools/
 ./deploy.sh prod
 
 # テストをスキップしてデプロイ
-./deploy.sh dev --skip-tests
+./deploy.sh dev --skip-tests  # prod では使用不可
 ```
 
-`deploy.sh` は isort → black → flake8 → pytest を自動実行してからデプロイする。
+`deploy.sh` は CSS ビルド → isort / black / flake8 のチェック → pytest を実行してからデプロイする（自動整形はしない）。
+prod は未コミットの変更があると中断する。
 
 ### Dockerfile
 
@@ -184,9 +188,13 @@ poker_tools/
 ```bash
 # 依存関係インストール
 poetry install
+npm ci
 
 # Flask 開発サーバー起動 (ポート 5050)
 python app.py
+
+# CSS の再ビルド（Tailwind のクラスを追加・変更したら実行してコミットする）
+npm run build:css
 
 # テスト
 poetry run pytest
@@ -196,6 +204,25 @@ poetry run isort .
 poetry run black .
 poetry run flake8 .
 ```
+
+---
+
+## 作業完了前のレンダリング確認（必須）
+
+画面に影響し得る変更（`templates/`・`static/`・`app.py`・API のレスポンスなど）をしたら、完了を報告する前に必ず実ブラウザでレンダリングして確認する。テストの成功だけで完了としない。
+
+1. Tailwind のクラスを変更した場合は、先に `npm run build:css` を実行する
+2. アプリを起動し、全ページを幅 320 / 360 / 390 / 768 / 1200px で表示する
+3. 初期表示だけでなく、操作後の状態も確認する
+   - 共通: モバイルメニューの開閉
+   - スタック計算機: 数値入力、スタック調整、M 値の表示
+   - エクイティ計算機: カード選択モーダル、レンジ選択（スマホ幅ではモーダル）、相手 3 人での計算結果、エラー表示
+4. 次の不具合がないかを、スクリーンショットの目視とブラウザのコンソールで確認する
+   - 横はみ出し、要素の重なり、文字切れ、意図しない折り返し
+   - JS エラー、CSP 違反、読み込み失敗（404 など）
+5. 問題があれば修正して再確認し、確認した範囲と結果を報告する。確認できなかった項目も明記する
+
+スクリーンショットや確認用スクリプトはリポジトリに含めない。
 
 ---
 

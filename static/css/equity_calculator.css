@@ -47,7 +47,8 @@
 /* モバイル: セルを詰めて表示 */
 @media (max-width: 767px) {
   .range-cell {
-    font-size: 0.72rem;
+    /* 幅の狭い端末ではセルに収まるよう画面幅に合わせて縮小する */
+    font-size: min(0.72rem, 3vw);
   }
 }
 
@@ -57,7 +58,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
+  font-size: min(0.72rem, 2.8vw);
   line-height: 1;
 }
 .range-preview-cell.suited {

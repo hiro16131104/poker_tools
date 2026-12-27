@@ -214,11 +214,6 @@ endblock %} {% block content %}
   </div>
 </div>
 
-<!-- Tailwind動的クラス（JS で付与するクラスを CDN に認識させるため） -->
-<div
-  class="hidden bg-green-50 border-green-300 text-green-800 text-green-700 text-green-600 bg-yellow-50 border-yellow-300 text-yellow-800 text-yellow-700 text-yellow-600 bg-orange-50 border-orange-300 text-orange-800 text-orange-700 text-orange-600 bg-red-50 border-red-300 text-red-800 text-red-700 text-red-600"
-></div>
-
 {% endblock %} {% block scripts %}
 <script src="{{ url_for('static', filename='js/stack_calculator.js') }}" defer></script>
 {% endblock %}
