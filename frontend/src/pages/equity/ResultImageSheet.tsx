@@ -44,15 +44,20 @@ export function ResultImageSheet({ source, onClose }: Props) {
   };
 
   const shareable = touch && image !== null && canShare(image.file);
+  const downloadable = !shareable || shareFailed;
 
   let guide = "";
   if (failed)
     guide = "画像を作成できませんでした。閉じてもう一度お試しください。";
   else if (!image) guide = "画像を作成しています…";
   else if (shareFailed)
-    guide = "共有できませんでした。画像を長押しして保存してください。";
+    guide =
+      "共有できませんでした。ダウンロードするか、画像を長押しして保存してください。";
   else if (shareable) guide = "画像の長押しでも保存できます。";
-  else if (touch) guide = "画像を長押しして保存してください。";
+  // LINE などのアプリ内ブラウザでは、共有・ダウンロード・長押しのどれも使えないことがある
+  else if (touch)
+    guide =
+      "アプリ内のブラウザでは保存できないことがあります。その場合は、このページをChromeやSafariで開いてください。";
 
   return (
     <>
@@ -83,7 +88,7 @@ export function ResultImageSheet({ source, onClose }: Props) {
               共有・保存
             </button>
           )}
-          {!touch && (
+          {downloadable && (
             <a
               href={image.url}
               download={image.file.name}
