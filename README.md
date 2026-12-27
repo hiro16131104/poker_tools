@@ -61,98 +61,15 @@ frontend/deploy.sh prod    # 本番環境（確認の入力あり。未コミッ
 
 ```
 poker_tools/
-├── frontend/               # 公開中のサイト（React 版）
-│   ├── src/
-│   │   ├── components/     # 共通レイアウト・シートなど
-│   │   ├── equity/         # エクイティ計算
-│   │   └── pages/          # 画面
-│   ├── tests/
-│   ├── infra/              # CloudFormation テンプレート
-│   └── deploy.sh           # デプロイスクリプト
-└── （その他）              # 旧 Flask 版
-```
-
-## 旧 Flask 版
-
-2026-12-27 に React 版へ切り替えました。問題が起きたときに戻せるよう、コードと AWS 環境（Lambda + API Gateway）を当面残しています。React 版の安定を確認した後に削除します。
-
-直下の `deploy.sh` は旧 Flask 版用で、実行しても公開中のサイトには反映されません。
-
-### ローカル開発
-
-#### 前提条件
-- Python 3.12+
-- Poetry
-- Node.js / npm（Tailwind CSS のビルド用）
-- Docker
-
-#### セットアップ
-
-```bash
-# 依存関係のインストール
-poetry install
-npm ci
-
-# 開発サーバー起動（Flask built-in）
-poetry run flask run
-```
-
-ブラウザで `http://localhost:5000` を開いてください。
-
-#### CSS のビルド
-
-テンプレートや JS で Tailwind のクラスを追加・変更したら、CSS を再ビルドしてコミットしてください。
-
-```bash
-npm run build:css
-```
-
-#### Docker でローカル起動
-
-```bash
-./deploy.sh local
-```
-
-`http://localhost:8080` で確認できます。
-
-### テスト
-
-```bash
-poetry run pytest
-```
-
-### デプロイ
-
-#### 前提条件
-- AWS CLI（設定済み）
-- AWS SAM CLI
-- Docker
-
-#### コマンド
-
-```bash
-# 開発環境へデプロイ
-./deploy.sh dev
-
-# 本番環境へデプロイ
-./deploy.sh prod
-```
-
-デプロイ前に CSS のビルド、フォーマット・リントのチェック（isort / black / flake8）、テストが実行されます。ソースの自動整形は行いません。
-
-本番環境では、未コミットの変更がある場合と `--skip-tests` を付けた場合は中断します。
-
-### コードスタイル
-
-[Black](https://github.com/psf/black)・[isort](https://pycqa.github.io/isort/)・[Flake8](https://flake8.pycqa.org/) を使用しています。設定は `pyproject.toml` にまとめています。
-
-```bash
-# フォーマット
-poetry run isort .
-poetry run black .
-
-# リント
-poetry run flake8 .
+├── .github/workflows/      # CI
+└── frontend/
+    ├── src/
+    │   ├── components/     # 共通レイアウト・シートなど
+    │   ├── equity/         # エクイティ計算
+    │   └── pages/          # 画面
+    ├── tests/
+    ├── infra/              # CloudFormation テンプレート
+    └── deploy.sh           # デプロイスクリプト
 ```
 
 ## ライセンス
