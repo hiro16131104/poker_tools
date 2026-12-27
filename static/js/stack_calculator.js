@@ -18,167 +18,189 @@
   const anteEl = document.getElementById("ante");
   const bbError = document.getElementById("bb-error");
   const bbResult = document.getElementById("bb-result");
-  const mCard = document.getElementById("m-card");
-  const mLabel = document.getElementById("m-label");
   const mResult = document.getElementById("m-result");
   const mZone = document.getElementById("m-zone");
-  const anteAdjust = document.getElementById("ante-adjust");
+  const mBars = document.querySelectorAll("#m-gauge i");
 
-  // ---- 数値フォーマット（入力中にカンマ区切り） ----
-  [stackEl, sbEl, bbEl].forEach((el) => {
-    el.addEventListener("input", function () {
-      const fromEnd = this.value.length - this.selectionStart;
-      this.value = formatNum(this.value);
-      const newPos = Math.max(0, this.value.length - fromEnd);
-      this.setSelectionRange(newPos, newPos);
-      calculate();
-    });
-  });
+  // ---- 入力値の保存と復元（端末内のみ。サーバーには送らない） ----
+  const STORAGE_KEY = "stack-calculator";
 
-  // ---- アンティ切り替え ----
-  anteEl.addEventListener("change", () => {
-    anteAdjust.classList.toggle("hidden", !anteEl.checked);
-    calculate();
-  });
+  const EXPIRE_MS = 6 * 60 * 60 * 1000; // 最後の操作から 6 時間で破棄する
+  let lastUsedAt = null; // 最後に操作した時刻（未操作なら null）
 
-  // ---- 個別クリアボタン ----
-  [
-    { id: "clear-stack", el: stackEl },
-    { id: "clear-sb", el: sbEl },
-    { id: "clear-bb", el: bbEl },
-  ].forEach(({ id, el }) => {
-    document.getElementById(id).addEventListener("click", () => {
-      el.value = "";
-      calculate();
-    });
-  });
+  const isExpired = (time) => !(Date.now() - time < EXPIRE_MS);
 
-  // ---- アンティ額 ----
-  const getAnte = (bb) => (anteEl.checked ? bb : 0);
-
-  // ---- スタック調整 ----
-  const adjustStack = (dir, unit) => {
-    const sb = parseNum(sbEl.value);
-    const bb = parseNum(bbEl.value);
-
-    let amount;
-    if (unit === "sb") amount = sb;
-    else if (unit === "bb") amount = bb;
-    else if (unit === "bbante") amount = bb !== null ? bb + getAnte(bb) : null;
-
-    if (!amount) return;
-
-    const current = parseNum(stackEl.value) ?? 0;
-    stackEl.value = formatNum(String(Math.max(0, current + dir * amount)));
-    calculate();
+  const saveInputs = () => {
+    lastUsedAt = Date.now();
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          stack: stackEl.value,
+          sb: sbEl.value,
+          bb: bbEl.value,
+          ante: anteEl.checked,
+          savedAt: lastUsedAt,
+        }),
+      );
+    } catch {
+      // 保存できない環境（ストレージ無効など）では、保存せずに計算だけ続ける
+    }
   };
 
-  [
-    { id: "btn-sub-sb", dir: -1, unit: "sb" },
-    { id: "btn-add-sb", dir: 1, unit: "sb" },
-    { id: "btn-sub-bb", dir: -1, unit: "bb" },
-    { id: "btn-add-bb", dir: 1, unit: "bb" },
-    { id: "btn-sub-bbante", dir: -1, unit: "bbante" },
-    { id: "btn-add-bbante", dir: 1, unit: "bbante" },
-  ].forEach(({ id, dir, unit }) => {
-    document
-      .getElementById(id)
-      .addEventListener("click", () => adjustStack(dir, unit));
-  });
+  const restoreInputs = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (!saved) return;
+      if (isExpired(saved.savedAt)) {
+        localStorage.removeItem(STORAGE_KEY);
+        return;
+      }
+      stackEl.value = formatNum(String(saved.stack ?? ""));
+      sbEl.value = formatNum(String(saved.sb ?? ""));
+      bbEl.value = formatNum(String(saved.bb ?? ""));
+      anteEl.checked = saved.ante !== false;
+      lastUsedAt = saved.savedAt;
+    } catch {
+      // 読み込めない、または壊れたデータは無視して初期状態で始める
+    }
+  };
 
-  // ---- 全リセット ----
-  document.getElementById("btn-reset").addEventListener("click", () => {
-    stackEl.value = "";
-    sbEl.value = "";
-    bbEl.value = "";
-    bbError.classList.add("hidden");
-    bbResult.textContent = "---";
-    resetMCard();
-  });
+  // ---- M 値ゾーン定義（ゲージの左から順） ----
+  const ZONES = [
+    { min: 0, bar: "bg-zone-danger", text: "text-zone-danger", name: "危機的な状況" },
+    { min: 5, bar: "bg-zone-push", text: "text-zone-push", name: "プッシュ/フォールド圏内" },
+    { min: 10, bar: "bg-zone-caution", text: "text-zone-caution", name: "アグレッシブなプレイを推奨" },
+    { min: 20, bar: "bg-zone-safe", text: "text-zone-safe", name: "通常プレイ可" },
+  ];
+
+  // M 値を表示する（null のときは未計算の表示に戻す）
+  const showM = (m) => {
+    const active = m === null ? -1 : ZONES.findLastIndex((z) => m >= z.min);
+    mResult.textContent = m === null ? "---" : m.toFixed(1);
+    ZONES.forEach((z, i) => {
+      mBars[i].classList.toggle(z.bar, i === active);
+      mBars[i].classList.toggle("bg-white/20", i !== active);
+      mResult.classList.toggle(z.text, i === active);
+      mZone.classList.toggle(z.text, i === active);
+    });
+    mZone.classList.toggle("text-brand-100", active < 0);
+    mZone.textContent =
+      active < 0 ? "スタック・SB・BBを入力してください" : ZONES[active].name;
+  };
+
+  // ---- スタック調整の単位ごとの額（未入力なら null） ----
+  const unitAmount = (unit) => {
+    const bb = parseNum(bbEl.value);
+    if (unit === "sb") return parseNum(sbEl.value);
+    if (unit === "bb") return bb;
+    return bb === null ? null : bb * 2; // アンティは BB と同額
+  };
+
+  const UNITS = ["sb", "bb", "bbante"];
+
+  // 調整ボタンに実際の増減額を表示し、額が決まらない間は押せなくする
+  const updateAdjust = () => {
+    UNITS.forEach((unit) => {
+      const amount = unitAmount(unit);
+      document.getElementById(`amount-${unit}`).textContent = amount
+        ? amount.toLocaleString("ja-JP")
+        : "–";
+      document.getElementById(`btn-sub-${unit}`).disabled = !amount;
+      document.getElementById(`btn-add-${unit}`).disabled = !amount;
+    });
+    document
+      .getElementById("adjust-bbante")
+      .classList.toggle("hidden", !anteEl.checked);
+  };
 
   // ---- 計算 ----
   const calculate = () => {
     const stack = parseNum(stackEl.value);
     const sb = parseNum(sbEl.value);
     const bb = parseNum(bbEl.value);
+    const bbInvalid = bb !== null && bb <= 0;
 
-    // BB バリデーション
-    if (bb !== null && bb <= 0) {
-      bbError.classList.remove("hidden");
-      bbResult.textContent = "---";
-      resetMCard();
-      return;
-    }
-    bbError.classList.add("hidden");
+    bbError.classList.toggle("hidden", !bbInvalid);
+    bbEl.setAttribute("aria-invalid", String(bbInvalid));
+    updateAdjust();
 
-    // BB 換算
-    bbResult.textContent =
-      stack !== null && bb !== null ? (stack / bb).toFixed(1) : "---";
+    const ready = stack !== null && bb !== null && !bbInvalid;
+    bbResult.textContent = ready ? (stack / bb).toFixed(1) : "---";
 
-    // M 値
-    if (stack !== null && sb !== null && bb !== null) {
-      const pot = sb + bb + getAnte(bb);
-      const m = stack / pot;
-      mResult.textContent = m.toFixed(1);
-      applyMZone(m);
-    } else {
-      resetMCard();
-    }
+    const ante = anteEl.checked ? bb : 0;
+    showM(ready && sb !== null ? stack / (sb + bb + ante) : null);
   };
 
-  // ---- M 値ゾーン定義 ----
-  const ZONES = [
-    {
-      min: 20,
-      cardCls: "bg-green-50 border-green-300",
-      resultCls: "text-green-800",
-      labelCls: "text-green-700",
-      zoneCls: "text-green-600",
-      name: "通常プレイ可",
-    },
-    {
-      min: 10,
-      cardCls: "bg-yellow-50 border-yellow-300",
-      resultCls: "text-yellow-800",
-      labelCls: "text-yellow-700",
-      zoneCls: "text-yellow-600",
-      name: "アグレッシブなプレイを推奨",
-    },
-    {
-      min: 5,
-      cardCls: "bg-orange-50 border-orange-300",
-      resultCls: "text-orange-800",
-      labelCls: "text-orange-700",
-      zoneCls: "text-orange-600",
-      name: "プッシュ/フォールド圏内",
-    },
-    {
-      min: 0,
-      cardCls: "bg-red-50 border-red-300",
-      resultCls: "text-red-800",
-      labelCls: "text-red-700",
-      zoneCls: "text-red-600",
-      name: "危機的な状況",
-    },
-  ];
-
-  const applyMZone = (m) => {
-    const z = ZONES.find((z) => m >= z.min);
-    mCard.className = `rounded-xl p-3 text-center transition-all duration-200 border ${z.cardCls}`;
-    mResult.className = `text-xl font-bold ${z.resultCls}`;
-    mLabel.className = `text-xs font-semibold uppercase tracking-wider mb-1 ${z.labelCls}`;
-    mZone.className = `text-xs mt-0.5 ${z.zoneCls}`;
-    mZone.textContent = z.name;
+  // ---- 利用者の操作による更新（保存時刻もここで延びる） ----
+  const update = () => {
+    saveInputs();
+    calculate();
   };
 
-  const resetMCard = () => {
-    mCard.className =
-      "bg-gray-50 border border-gray-200 rounded-xl p-3 text-center transition-all duration-200";
-    mResult.className = "text-xl font-bold text-gray-800";
-    mLabel.className =
-      "text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1";
-    mZone.className = "text-xs text-gray-400 mt-0.5";
-    mZone.innerHTML = "&nbsp;";
-    mResult.textContent = "---";
+  // ---- 数値フォーマット（入力中にカンマ区切り） ----
+  [stackEl, sbEl, bbEl].forEach((el) => {
+    el.addEventListener("input", () => {
+      const fromEnd = el.value.length - el.selectionStart;
+      el.value = formatNum(el.value);
+      const newPos = Math.max(0, el.value.length - fromEnd);
+      el.setSelectionRange(newPos, newPos);
+      update();
+    });
+    // 個別クリア（続けて入力できるようフォーカスを戻す）
+    document.getElementById(`clear-${el.id}`).addEventListener("click", () => {
+      el.value = "";
+      el.focus();
+      update();
+    });
+  });
+
+  anteEl.addEventListener("change", update);
+
+  // ---- スタック調整 ----
+  const adjustStack = (dir, unit) => {
+    const current = parseNum(stackEl.value) ?? 0;
+    const next = Math.max(0, current + dir * unitAmount(unit));
+    stackEl.value = formatNum(String(next));
+    update();
   };
+
+  UNITS.forEach((unit) => {
+    document
+      .getElementById(`btn-sub-${unit}`)
+      .addEventListener("click", () => adjustStack(-1, unit));
+    document
+      .getElementById(`btn-add-${unit}`)
+      .addEventListener("click", () => adjustStack(1, unit));
+  });
+
+  // ---- 全リセット ----
+  document.getElementById("btn-reset").addEventListener("click", () => {
+    [stackEl, sbEl, bbEl].forEach((el) => {
+      el.value = "";
+    });
+    update();
+  });
+
+  // ---- 期限切れの確認（ページを開いたまま放置した場合） ----
+  const checkExpiry = () => {
+    if (lastUsedAt === null || !isExpired(lastUsedAt)) return;
+    lastUsedAt = null;
+    [stackEl, sbEl, bbEl].forEach((el) => {
+      el.value = "";
+    });
+    anteEl.checked = true;
+    // 別のタブで新しく保存された値があれば、それを表示する
+    restoreInputs();
+    calculate();
+  };
+  document.addEventListener("visibilitychange", checkExpiry);
+  setInterval(checkExpiry, 60 * 1000);
+
+  restoreInputs();
+  calculate();
+  window.addEventListener("pageshow", () => {
+    checkExpiry();
+    calculate();
+  });
 })();

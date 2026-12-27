@@ -1,219 +1,146 @@
-{% extends "base.html" %} {% block title %}スタック計算機 - Poker Tools{%
+{% extends "base.html" %} {% block title %}スタック計算機｜ポカツール{%
 endblock %} {% block description
 %}ポーカーのスタックをBB換算・M値に即時計算。SB・BB・アンティを入力するだけで戦略的なスタック管理が可能なオンラインツールです。{%
-endblock %} {% block content %}
-<h1 class="text-xl font-bold mb-4">スタック計算機</h1>
-
-<div>
-  <!-- PC: 2カラム / モバイル: 1カラム -->
-  <div class="md:flex md:gap-4 md:items-start space-y-3 md:space-y-0">
-    <!-- 左カラム: 入力 -->
-    <div class="md:w-72 lg:w-80 shrink-0">
-      <div
-        class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3"
-      >
-        <!-- スタック -->
-        <div>
-          <label
-            for="stack"
-            class="block text-sm font-medium text-gray-700 mb-1"
-            >スタック</label
-          >
-          <div class="relative flex items-center">
-            <input
-              id="stack"
-              type="text"
-              inputmode="numeric"
-              placeholder="例: 10,000"
-              class="w-full border border-gray-300 rounded-lg px-3 py-2 pr-9 text-right text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            />
-            <button
-              id="clear-stack"
-              type="button"
-              aria-label="スタックをクリア"
-              class="absolute right-2.5 text-gray-400 hover:text-gray-600 leading-none"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        <!-- SB -->
-        <div>
-          <label for="sb" class="block text-sm font-medium text-gray-700 mb-1"
-            >SB（スモールブラインド）</label
-          >
-          <div class="relative flex items-center">
-            <input
-              id="sb"
-              type="text"
-              inputmode="numeric"
-              placeholder="例: 100"
-              class="w-full border border-gray-300 rounded-lg px-3 py-2 pr-9 text-right text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            />
-            <button
-              id="clear-sb"
-              type="button"
-              aria-label="SBをクリア"
-              class="absolute right-2.5 text-gray-400 hover:text-gray-600 leading-none"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        <!-- BB -->
-        <div>
-          <label for="bb" class="block text-sm font-medium text-gray-700 mb-1"
-            >BB（ビッグブラインド）</label
-          >
-          <div class="relative flex items-center">
-            <input
-              id="bb"
-              type="text"
-              inputmode="numeric"
-              placeholder="例: 200"
-              class="w-full border border-gray-300 rounded-lg px-3 py-2 pr-9 text-right text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            />
-            <button
-              id="clear-bb"
-              type="button"
-              aria-label="BBをクリア"
-              class="absolute right-2.5 text-gray-400 hover:text-gray-600 leading-none"
-            >
-              ✕
-            </button>
-          </div>
-          <p id="bb-error" class="hidden mt-1 text-xs text-red-600">
-            BBは1以上の値を入力してください。
-          </p>
-        </div>
-
-        <!-- アンティ -->
-        <label class="flex items-center gap-2 cursor-pointer select-none">
-          <input
-            id="ante"
-            type="checkbox"
-            class="w-4 h-4 accent-indigo-600"
-            checked
-          />
-          <span class="text-sm font-medium text-gray-700"
-            >アンティあり（BB額と同額）</span
-          >
-        </label>
-      </div>
-    </div>
-
-    <!-- 右カラム: スタック調整 → 計算結果 -->
-    <div class="flex-1 space-y-3">
-      <!-- スタック調整 -->
-      <div
-        class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-2"
-      >
-        <p class="text-sm font-semibold text-gray-700">スタック調整</p>
-
-        <!-- SB行 -->
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            id="btn-sub-sb"
-            type="button"
-            class="rounded-lg bg-rose-100 hover:bg-rose-200 active:bg-rose-300 py-2 text-sm font-semibold text-rose-700 transition-colors"
-          >
-            − SB
-          </button>
-          <button
-            id="btn-add-sb"
-            type="button"
-            class="rounded-lg bg-emerald-100 hover:bg-emerald-200 active:bg-emerald-300 py-2 text-sm font-semibold text-emerald-700 transition-colors"
-          >
-            + SB
-          </button>
-        </div>
-
-        <!-- BB行 -->
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            id="btn-sub-bb"
-            type="button"
-            class="rounded-lg bg-rose-100 hover:bg-rose-200 active:bg-rose-300 py-2 text-sm font-semibold text-rose-700 transition-colors"
-          >
-            − BB
-          </button>
-          <button
-            id="btn-add-bb"
-            type="button"
-            class="rounded-lg bg-emerald-100 hover:bg-emerald-200 active:bg-emerald-300 py-2 text-sm font-semibold text-emerald-700 transition-colors"
-          >
-            + BB
-          </button>
-        </div>
-
-        <!-- BB+アンティ行（アンティON時のみ表示） -->
-        <div id="ante-adjust">
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              id="btn-sub-bbante"
-              type="button"
-              class="rounded-lg bg-rose-100 hover:bg-rose-200 active:bg-rose-300 py-2 text-sm font-semibold text-rose-700 transition-colors"
-            >
-              − (BB+アンティ)
-            </button>
-            <button
-              id="btn-add-bbante"
-              type="button"
-              class="rounded-lg bg-emerald-100 hover:bg-emerald-200 active:bg-emerald-300 py-2 text-sm font-semibold text-emerald-700 transition-colors"
-            >
-              + (BB+アンティ)
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 計算結果 -->
-      <div class="grid grid-cols-2 gap-3">
-        <!-- BB換算 -->
-        <div
-          class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-center"
-        >
-          <p
-            class="text-xs font-semibold text-indigo-500 uppercase tracking-wider mb-1"
-          >
-            BB換算
-          </p>
-          <p id="bb-result" class="text-xl font-bold text-indigo-800">---</p>
-          <p class="text-xs text-indigo-400 mt-0.5">BB</p>
-        </div>
-
-        <!-- M値 -->
-        <div
-          id="m-card"
-          class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-center transition-all duration-200"
-        >
-          <p
-            id="m-label"
-            class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1"
-          >
-            M値
-          </p>
-          <p id="m-result" class="text-xl font-bold text-gray-800">---</p>
-          <p id="m-zone" class="text-xs text-gray-400 mt-0.5">&nbsp;</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 全リセット（常に最下部） -->
-  <div class="mt-3">
+endblock %} {% macro number_field(id, label, name, placeholder) %}
+<!-- 数値入力欄（クリアボタン付き） -->
+<div class="min-w-0">
+  <label for="{{ id }}" class="mb-1 block text-sm font-medium"
+    >{{ label }}</label
+  >
+  <div class="relative">
+    <input
+      id="{{ id }}"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      placeholder="{{ placeholder }}"
+      {% if id == "bb" %}aria-describedby="bb-error"{% endif %}
+      class="h-12 w-full rounded-lg border border-gray-400 bg-white pl-3 pr-11 text-right text-lg font-medium tabular-nums placeholder:font-normal placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600"
+    />
     <button
-      id="btn-reset"
+      id="clear-{{ id }}"
       type="button"
-      class="w-full rounded-xl bg-gray-200 hover:bg-gray-300 active:bg-gray-400 py-2 text-sm font-semibold text-gray-700 transition-colors"
+      aria-label="{{ name }}をクリア"
+      class="absolute inset-y-0 right-0 w-11 rounded-lg text-muted hover:text-ink"
     >
-      全リセット
+      ✕
     </button>
   </div>
 </div>
+{% endmacro %} {% macro adjust_row(unit, label) %}
+<!-- スタック調整の 1 行（− / 単位と額 / ＋） -->
+<div
+  id="adjust-{{ unit }}"
+  class="grid grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1fr)] items-center gap-2"
+>
+  <button
+    id="btn-sub-{{ unit }}"
+    type="button"
+    aria-label="スタックから{{ label }}を引く"
+    class="h-12 rounded-xl border border-gray-400 bg-white text-2xl font-medium leading-none transition-colors hover:bg-gray-100 active:bg-gray-200 disabled:cursor-not-allowed disabled:border-line disabled:text-gray-400 disabled:hover:bg-white"
+  >
+    −
+  </button>
+  <p class="text-center leading-tight">
+    <span class="block text-xs text-muted">{{ label }}</span>
+    <span id="amount-{{ unit }}" class="block font-bold tabular-nums">–</span>
+  </p>
+  <button
+    id="btn-add-{{ unit }}"
+    type="button"
+    aria-label="スタックに{{ label }}を足す"
+    class="h-12 rounded-xl bg-brand-700 text-2xl font-medium leading-none text-white transition-colors hover:bg-brand-600 active:bg-brand-800 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
+  >
+    +
+  </button>
+</div>
+{% endmacro %} {% block content %}
+<div class="mx-auto max-w-4xl">
+  <div class="mb-1 flex items-center justify-between md:mb-2">
+    <h1 class="text-xl font-bold md:text-2xl">スタック計算機</h1>
+    <button id="btn-reset" type="button" class="btn-quiet -mr-3">
+      全リセット
+    </button>
+  </div>
 
+  <!-- スマホ: 結果を上部に固定した 1 カラム / PC: 左に入力、右に結果と調整 -->
+  <div
+    class="space-y-3 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start md:gap-4 md:space-y-0"
+  >
+    <!-- 計算結果 -->
+    <section
+      aria-label="計算結果"
+      class="z-10 rounded-2xl bg-brand-800 p-4 text-white shadow-lg [@media(min-height:480px)]:sticky [@media(min-height:480px)]:top-2 md:!static md:col-start-2 md:shadow-none"
+    >
+      <div class="grid grid-cols-2 gap-4">
+        <div class="min-w-0">
+          <h2 class="text-sm text-brand-100">BB換算</h2>
+          <p class="whitespace-nowrap font-bold leading-tight tabular-nums">
+            <span id="bb-result" class="text-3xl md:text-4xl">---</span>
+            <span class="text-sm font-medium text-brand-100">BB</span>
+          </p>
+        </div>
+        <div class="min-w-0">
+          <h2 class="text-sm text-brand-100">M値</h2>
+          <p
+            id="m-result"
+            class="text-3xl font-bold leading-tight tabular-nums md:text-4xl"
+          >
+            ---
+          </p>
+        </div>
+      </div>
+      <!-- M 値ゲージ（区切りは 5・10・20） -->
+      <div
+        id="m-gauge"
+        aria-hidden="true"
+        class="mt-2 grid grid-cols-4 gap-1 text-xs tabular-nums text-brand-100"
+      >
+        <div><i class="block h-2 rounded-l-full bg-white/20"></i>0</div>
+        <div><i class="block h-2 bg-white/20"></i>5</div>
+        <div><i class="block h-2 bg-white/20"></i>10</div>
+        <div><i class="block h-2 rounded-r-full bg-white/20"></i>20</div>
+      </div>
+      <p id="m-zone" class="mt-1 text-sm font-medium text-brand-100"></p>
+    </section>
+
+    <!-- 入力 -->
+    <section
+      aria-label="入力"
+      class="panel space-y-3 md:col-start-1 md:row-span-2 md:row-start-1"
+    >
+      {{ number_field("stack", "スタック", "スタック", "例: 10,000") }}
+      <div class="grid grid-cols-2 gap-3">
+        {{ number_field("sb", "SB", "SB", "100") }} {{ number_field("bb", "BB",
+        "BB", "200") }}
+      </div>
+      <p id="bb-error" role="alert" class="hidden text-sm text-red-700">
+        BBは1以上の値を入力してください。
+      </p>
+      <label
+        class="flex min-h-[44px] cursor-pointer select-none items-center gap-3"
+      >
+        <input
+          id="ante"
+          type="checkbox"
+          class="h-5 w-5 accent-brand-700"
+          checked
+        />
+        <span class="text-sm font-medium">アンティあり（BBと同額）</span>
+      </label>
+    </section>
+
+    <!-- スタック調整 -->
+    <section class="panel space-y-2 md:col-start-2">
+      <h2 class="text-sm font-bold">スタック調整</h2>
+      {{ adjust_row("sb", "SB") }} {{ adjust_row("bb", "BB") }} {{
+      adjust_row("bbante", "BB+アンティ") }}
+    </section>
+  </div>
+</div>
 {% endblock %} {% block scripts %}
-<script src="{{ url_for('static', filename='js/stack_calculator.js') }}" defer></script>
+<script
+  src="{{ url_for('static', filename='js/stack_calculator.js') }}"
+  defer
+></script>
 {% endblock %}
