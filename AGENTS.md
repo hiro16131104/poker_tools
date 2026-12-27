@@ -46,6 +46,43 @@ poker_tools/
 
 ---
 
+## React への移行（進行中）
+
+Flask + Lambda から、ブラウザだけで動く静的サイト（`frontend/`）へ移行している。
+
+- **現状**: 画面は React 化済み。公開中なのは Flask 版で、配信先はまだ切り替えていない
+- **配信先**: S3 + CloudFront。`deploy.sh` から任意のタイミングでデプロイする（未実装）。セキュリティヘッダーは CloudFront で付与する
+- **切り替えが完了するまで Flask 版は削除しない**。画面や計算を変更するときは `frontend/` を対象とし、Flask 版は急ぎの修正だけにする
+
+```
+frontend/
+├── index.html
+├── src/
+│   ├── main.tsx              # ルート定義
+│   ├── components/           # 共通レイアウト・シートなど
+│   ├── equity/               # エクイティ計算（画面に依存しない。Web Worker で実行）
+│   └── pages/                # 画面（stack/ と equity/ は計算機ごとの部品）
+└── tests/                    # 計算・保存処理のテスト
+```
+
+- React + TypeScript + Vite + React Router。状態管理は React 標準の機能だけを使う
+- `src/equity/evaluator.ts` のスコアは `equity/evaluator.py` と同じ値になる
+- レンジ表は `RangeEditor` 1 つを、画面幅に応じて右カラムかシートに描画する
+- CSP を維持するため、インラインの script / style は使わない
+- `vite build --mode dev` でビルドすると、DEV バッジと noindex が付く
+
+```bash
+cd frontend
+npm ci
+npm run dev      # 開発サーバー (ポート 5173)
+npm test
+npm run build    # 型チェックとビルド (dist/)
+```
+
+以降の章は、特に断りがなければ Flask 版の説明。「画面設計」「作業完了前のレンダリング確認」「コーディング規約」のコメントの言語は `frontend/` にも適用する。
+
+---
+
 ## 実装済み機能
 
 | 機能 | ルート | 概要 |

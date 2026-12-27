@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { calculateEquity, type EquityErrorCode } from "../src/equity/calculator";
+import {
+  calculateEquity,
+  type EquityErrorCode,
+} from "../src/equity/calculator";
 
 /** 結果を固定するための、シード付き乱数（mulberry32） */
 function seededRandom(seed = 1): () => number {
@@ -36,7 +39,12 @@ describe("結果が確定している場面", () => {
   });
 
   test("3 人の引き分けはポットを 3 等分する", () => {
-    const { equity, winRate, chopRate } = calc("2s 3s", "Ah Kh Qh Jh Th", "44", "55");
+    const { equity, winRate, chopRate } = calc(
+      "2s 3s",
+      "Ah Kh Qh Jh Th",
+      "44",
+      "55",
+    );
     expect(equity).toBeCloseTo(100 / 3, 6);
     expect(winRate).toBe(0);
     expect(chopRate).toBe(100);

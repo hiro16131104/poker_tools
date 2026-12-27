@@ -68,7 +68,9 @@ export function calculateEquity(
   const known = new Set([...hero, ...boardIds]);
 
   const ranges = opponentRanges.map((keys) =>
-    expandRangeKeys(keys).filter(([c1, c2]) => !known.has(c1) && !known.has(c2)),
+    expandRangeKeys(keys).filter(
+      ([c1, c2]) => !known.has(c1) && !known.has(c2),
+    ),
   );
   if (ranges.some((range) => range.length === 0)) {
     throw new EquityError("EMPTY_RANGE");

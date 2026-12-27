@@ -9,8 +9,7 @@ import {
 } from "./calculator";
 
 export type EquityResponse =
-  | { ok: true; result: EquityResult }
-  | { ok: false; code: EquityErrorCode };
+  { ok: true; result: EquityResult } | { ok: false; code: EquityErrorCode };
 
 self.onmessage = ({ data }: MessageEvent<EquityInput>) => {
   let response: EquityResponse;

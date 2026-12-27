@@ -10,6 +10,9 @@ __pycache__/
 # Node.js（Tailwind CSS のビルド用）
 node_modules/
 
+# フロントエンドのビルド成果物
+frontend/dist/
+
 # 環境変数
 .env
 .env.*

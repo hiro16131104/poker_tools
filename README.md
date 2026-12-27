@@ -31,6 +31,18 @@
 | コンテナ | Docker (multi-stage build) |
 | IaC | AWS SAM |
 
+## React 版（移行中）
+
+サーバーを使わず、計算もブラウザ内で行う React 版を `frontend/` で開発しています。公開中のサイトは、まだ Flask 版です。
+
+```bash
+cd frontend
+npm ci
+npm run dev      # http://localhost:5173
+npm test
+npm run build
+```
+
 ## ローカル開発
 
 ### 前提条件

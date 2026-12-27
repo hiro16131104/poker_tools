@@ -18,7 +18,7 @@ jobs:
           python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .node-version
       - name: 依存関係のインストール
         run: |
           pip install poetry
@@ -35,3 +35,20 @@ jobs:
         run: |
           npm run build:css
           git diff --exit-code static/css/tailwind.css
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: 依存関係のインストール
+        run: npm ci --no-audit --no-fund
+      - name: テスト
+        run: npm test
+      - name: 型チェック・ビルド
+        run: npm run build
