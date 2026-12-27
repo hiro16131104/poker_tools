@@ -7,16 +7,21 @@ AI エージェント（Claude Code など）がこのリポジトリで作業�
 ## プロジェクト概要
 
 ポーカープレイヤー向けの Web ツール集。  
-Flask 3.x アプリを AWS Lambda（Lambda Web Adapter）上で動かす構成。
+公開中のサイトは、ブラウザだけで動く React 版（`frontend/`）。旧 Flask 版は、戻せるように残してあるだけで公開していない。
 
-- **言語 / ランタイム**: Python 3.12
-- **パッケージ管理**: Poetry
-- **フロントエンド**: Tailwind CSS v3（`npm run build:css` で生成した `static/css/tailwind.css` を配信）、Jinja2 テンプレート、日本語 UI
-- **インフラ**: AWS Lambda + API Gateway REST、Docker イメージで配信
+| | React 版（公開中） | 旧 Flask 版 |
+|---|---|---|
+| 場所 | `frontend/` | リポジトリ直下 |
+| 言語 | TypeScript | Python 3.12 |
+| パッケージ管理 | npm | Poetry |
+| フロントエンド | React、Tailwind CSS v3 | Jinja2、Tailwind CSS v3（`npm run build:css` で生成した `static/css/tailwind.css` を配信） |
+| インフラ | S3 + CloudFront | AWS Lambda（Lambda Web Adapter）+ API Gateway REST、Docker イメージ |
+
+UI はどちらも日本語。
 
 ---
 
-## ディレクトリ構造
+## ディレクトリ構造（Flask 版）
 
 ```
 poker_tools/
@@ -46,15 +51,16 @@ poker_tools/
 
 ---
 
-## React への移行（進行中）
+## React 版（公開中）
 
-Flask + Lambda から、ブラウザだけで動く静的サイト（`frontend/`）へ移行している。
+2026-12-27 に、Flask + Lambda からブラウザだけで動く静的サイト（`frontend/`）へ切り替えた。
 
-- **現状**: 画面は React 化済み。公開中なのは Flask 版で、配信先はまだ切り替えていない
-- **配信先**: S3 + CloudFront。`frontend/deploy.sh <dev|prod>` で任意のタイミングでデプロイする。直下の `deploy.sh` は Flask 版用
+- **現状**: 開発・本番とも React 版を公開中。Flask 版の AWS 環境は、戻せるように残してある（戻すときは Route 53 の A レコードを API Gateway のカスタムドメインに向ける）
+- **配信先**: S3 + CloudFront。`frontend/deploy.sh <dev|prod>` で任意のタイミングでデプロイする。直下の `deploy.sh` は Flask 版用で、公開中のサイトには反映されない
+- **ブランチ**: `develop` → `main` → `production` の順にマージし、本番は `production` からデプロイする
 - **セキュリティヘッダー**: `infra/site.yaml` で付与する。値は Flask 版の `set_security_headers` と同じ
 - **証明書**: CloudFront 用は us-east-1 に置く（`infra/certificate.yaml`）。Route 53 にある所有確認用の CNAME は自動更新に使うため削除しない
-- **切り替えが完了するまで Flask 版は削除しない**。画面や計算を変更するときは `frontend/` を対象とし、Flask 版は急ぎの修正だけにする
+- **Flask 版のコードと AWS 環境は、ユーザーの指示があるまで削除しない**。画面や計算を変更するときは `frontend/` だけを対象とする
 
 ```
 frontend/

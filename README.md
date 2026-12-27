@@ -21,37 +21,72 @@
 
 ## 技術スタック
 
+サーバーを使わない静的サイトです。計算もすべてブラウザ内で行います。
+
 | 項目 | 内容 |
 |------|------|
-| 言語 | Python 3.12 |
-| フレームワーク | Flask 3.x |
-| フロントエンド | Tailwind CSS v3（ビルド済み CSS を配信）, Vanilla JS |
-| パッケージ管理 | Poetry |
-| インフラ | AWS Lambda + API Gateway (Lambda Web Adapter) |
-| コンテナ | Docker (multi-stage build) |
-| IaC | AWS SAM |
+| 言語 | TypeScript |
+| フロントエンド | React, React Router, Tailwind CSS v3 |
+| 計算 | Web Worker（モンテカルロ法、20 万回） |
+| ビルド / テスト | Vite / Vitest |
+| インフラ | Amazon S3 + CloudFront |
+| IaC | AWS CloudFormation |
 
-## React 版（移行中）
+## ローカル開発
 
-サーバーを使わず、計算もブラウザ内で行う React 版を `frontend/` で開発しています。公開中のサイトは、まだ Flask 版です。
+Node.js が必要です（バージョンは `.node-version` を参照）。コマンドは `frontend/` で実行してください。
 
 ```bash
 cd frontend
 npm ci
 npm run dev      # http://localhost:5173
 npm test
-npm run build
+npm run build    # 型チェックとビルド（dist/）
 ```
 
-## ローカル開発
+スマホの実機で確認するときは、`npm run dev -- --host` で起動し、表示された `Network` の URL を同じ Wi-Fi から開きます。
 
-### 前提条件
+## デプロイ
+
+AWS CLI（設定済み）が必要です。テストとビルドの後に、S3 へファイルを転送します。
+
+```bash
+frontend/deploy.sh dev     # 開発環境
+frontend/deploy.sh prod    # 本番環境（確認の入力あり。未コミットの変更があると中断）
+```
+
+本番環境へは、`develop` → `main` → `production` の順にマージした後、`production` ブランチからデプロイします。以前の版に戻すときは、そのコミットをチェックアウトして再実行します。
+
+## プロジェクト構成
+
+```
+poker_tools/
+├── frontend/               # 公開中のサイト（React 版）
+│   ├── src/
+│   │   ├── components/     # 共通レイアウト・シートなど
+│   │   ├── equity/         # エクイティ計算
+│   │   └── pages/          # 画面
+│   ├── tests/
+│   ├── infra/              # CloudFormation テンプレート
+│   └── deploy.sh           # デプロイスクリプト
+└── （その他）              # 旧 Flask 版
+```
+
+## 旧 Flask 版
+
+2026-12-27 に React 版へ切り替えました。問題が起きたときに戻せるよう、コードと AWS 環境（Lambda + API Gateway）を当面残しています。React 版の安定を確認した後に削除します。
+
+直下の `deploy.sh` は旧 Flask 版用で、実行しても公開中のサイトには反映されません。
+
+### ローカル開発
+
+#### 前提条件
 - Python 3.12+
 - Poetry
 - Node.js / npm（Tailwind CSS のビルド用）
 - Docker
 
-### セットアップ
+#### セットアップ
 
 ```bash
 # 依存関係のインストール
@@ -64,7 +99,7 @@ poetry run flask run
 
 ブラウザで `http://localhost:5000` を開いてください。
 
-### CSS のビルド
+#### CSS のビルド
 
 テンプレートや JS で Tailwind のクラスを追加・変更したら、CSS を再ビルドしてコミットしてください。
 
@@ -72,7 +107,7 @@ poetry run flask run
 npm run build:css
 ```
 
-### Docker でローカル起動
+#### Docker でローカル起動
 
 ```bash
 ./deploy.sh local
@@ -80,20 +115,20 @@ npm run build:css
 
 `http://localhost:8080` で確認できます。
 
-## テスト
+### テスト
 
 ```bash
 poetry run pytest
 ```
 
-## デプロイ
+### デプロイ
 
-### 前提条件
+#### 前提条件
 - AWS CLI（設定済み）
 - AWS SAM CLI
 - Docker
 
-### コマンド
+#### コマンド
 
 ```bash
 # 開発環境へデプロイ
@@ -107,40 +142,7 @@ poetry run pytest
 
 本番環境では、未コミットの変更がある場合と `--skip-tests` を付けた場合は中断します。
 
-## プロジェクト構成
-
-```
-poker_tools/
-├── app.py                  # Flask アプリ・ルーティング
-├── equity/
-│   ├── calculator.py       # モンテカルロ法によるエクイティ計算
-│   ├── evaluator.py        # 7枚手札のハンド評価（NumPy ベクトル化）
-│   └── range_parser.py     # レンジキーのパース・展開
-├── templates/
-│   ├── base.html           # 共通レイアウト
-│   ├── index.html          # トップページ
-│   ├── stack_calculator.html
-│   └── equity_calculator.html
-├── static/
-│   ├── css/
-│   │   ├── equity_calculator.css
-│   │   └── tailwind.css    # ビルド生成物（直接編集しない）
-│   └── js/
-│       ├── stack_calculator.js
-│       └── equity_calculator.js
-├── tests/
-│   ├── test_app.py
-│   ├── test_calculator.py
-│   ├── test_evaluator.py
-│   └── test_range_parser.py
-├── Dockerfile
-├── template.yaml           # SAM テンプレート
-├── samconfig.toml          # SAM デプロイ設定
-├── deploy.sh               # デプロイ / ローカル起動スクリプト
-└── pyproject.toml
-```
-
-## コードスタイル
+### コードスタイル
 
 [Black](https://github.com/psf/black)・[isort](https://pycqa.github.io/isort/)・[Flake8](https://flake8.pycqa.org/) を使用しています。設定は `pyproject.toml` にまとめています。
 
