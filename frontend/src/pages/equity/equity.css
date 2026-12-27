@@ -1,7 +1,7 @@
 /* ── スマホの下部固定バーの分だけ余白を取る ── */
 @media (max-width: 767px) {
   .app:has(.result-bar) {
-    padding-bottom: calc(8rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
 }
 

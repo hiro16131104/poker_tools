@@ -76,12 +76,11 @@ describe("入力値の保存", () => {
   });
 
   test("6 時間未満なら復元し、過ぎたら破棄する", () => {
-    const savedAt = Date.now();
-    saveInputs(inputs, savedAt);
+    saveInputs(inputs);
     vi.advanceTimersByTime(6 * HOUR - 1);
-    expect(loadInputs()).toEqual({ inputs, savedAt });
+    expect(loadInputs()).toEqual(inputs);
     vi.advanceTimersByTime(1);
-    expect(loadInputs()).toEqual({ inputs: EMPTY_INPUTS, savedAt: null });
+    expect(loadInputs()).toEqual(EMPTY_INPUTS);
     expect(store.size).toBe(0);
   });
 
@@ -89,7 +88,7 @@ describe("入力値の保存", () => {
     "壊れたデータ %j は無視する",
     (data) => {
       store.set("stack-calculator", data);
-      expect(loadInputs().inputs).toEqual(EMPTY_INPUTS);
+      expect(loadInputs()).toEqual(EMPTY_INPUTS);
     },
   );
 });
