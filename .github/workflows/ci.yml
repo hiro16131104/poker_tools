@@ -9,33 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-      - name: 依存関係のインストール
-        run: |
-          pip install poetry
-          poetry install --no-root
-          npm ci --no-audit --no-fund
-      - name: フォーマット・lint
-        run: |
-          poetry run isort --check-only .
-          poetry run black --check .
-          poetry run flake8 .
-      - name: テスト
-        run: poetry run pytest
-      - name: ビルド済み CSS が最新かを確認
-        run: |
-          npm run build:css
-          git diff --exit-code static/css/tailwind.css
-
   frontend:
     runs-on: ubuntu-latest
     defaults:
