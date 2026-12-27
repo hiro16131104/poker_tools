@@ -51,11 +51,15 @@ poker_tools/
 Flask + Lambda から、ブラウザだけで動く静的サイト（`frontend/`）へ移行している。
 
 - **現状**: 画面は React 化済み。公開中なのは Flask 版で、配信先はまだ切り替えていない
-- **配信先**: S3 + CloudFront。`deploy.sh` から任意のタイミングでデプロイする（未実装）。セキュリティヘッダーは CloudFront で付与する
+- **配信先**: S3 + CloudFront。`frontend/deploy.sh <dev|prod>` で任意のタイミングでデプロイする。直下の `deploy.sh` は Flask 版用
+- **セキュリティヘッダー**: `infra/site.yaml` で付与する。値は Flask 版の `set_security_headers` と同じ
+- **証明書**: CloudFront 用は us-east-1 に置く（`infra/certificate.yaml`）。Route 53 にある所有確認用の CNAME は自動更新に使うため削除しない
 - **切り替えが完了するまで Flask 版は削除しない**。画面や計算を変更するときは `frontend/` を対象とし、Flask 版は急ぎの修正だけにする
 
 ```
 frontend/
+├── deploy.sh                 # デプロイスクリプト
+├── infra/                    # CloudFormation テンプレート（証明書 / S3・CloudFront）
 ├── index.html
 ├── src/
 │   ├── main.tsx              # ルート定義

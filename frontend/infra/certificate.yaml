@@ -1,0 +1,21 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Poker Tools - TLS certificate for CloudFront (us-east-1)
+
+# CloudFront で使う証明書は us-east-1 にしか置けないため、配信本体とスタックを分ける
+
+Parameters:
+  DomainName:
+    Type: String
+
+Resources:
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref DomainName
+      # 所有確認用の CNAME は Route 53 に登録済み（東京の証明書と共通）。
+      # 自動更新にも使われるため、削除しないこと
+      ValidationMethod: DNS
+
+Outputs:
+  CertificateArn:
+    Value: !Ref Certificate
