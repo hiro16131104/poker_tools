@@ -100,11 +100,15 @@ aws s3 cp dist/assets "s3://${BUCKET}/assets" \
     --region "$REGION" --recursive \
     --cache-control "public, max-age=31536000, immutable"
 aws s3 cp dist "s3://${BUCKET}" \
-    --region "$REGION" --recursive --exclude "assets/*" --exclude index.html \
+    --region "$REGION" --recursive --exclude "assets/*" --exclude index.html --exclude sw.js \
     --cache-control "public, max-age=86400"
-# 参照先が揃ってから最後に index.html を置き換える。
+# 参照先が揃ってから index.html を置き換える。
 # 毎回更新を確認させるので、CloudFront のキャッシュ削除は不要
 aws s3 cp dist/index.html "s3://${BUCKET}/index.html" \
+    --region "$REGION" \
+    --cache-control "no-cache"
+# 利用者の端末は sw.js の変化をきっかけに新しい index.html などを保存するので、必ず最後に置き換える
+aws s3 cp dist/sw.js "s3://${BUCKET}/sw.js" \
     --region "$REGION" \
     --cache-control "no-cache"
 
