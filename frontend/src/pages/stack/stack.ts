@@ -17,14 +17,40 @@ export const EMPTY_INPUTS: StackInputs = {
 
 /** カンマ区切りの文字列を数値にする。未入力なら null */
 export function parseNum(value: string): number | null {
-  const n = parseInt(value.replaceAll(",", ""), 10);
+  const n = parseFloat(value.replaceAll(",", ""));
   return Number.isNaN(n) ? null : n;
 }
 
-/** 数字以外を除き、カンマ区切りに整える。 */
+/** 数値として正確に扱える桁数に収める */
+const MAX_INTEGER_DIGITS = 12;
+const MAX_DECIMAL_DIGITS = 2;
+
+/**
+ * 数字と小数点以外を除き、カンマ区切りに整える。全角の数字と小数点は半角にする。
+ * 入力の途中でも使えるよう、末尾の小数点は残す（例: "12."）
+ */
 export function formatNum(value: string): string {
-  const digits = value.replace(/[^\d]/g, "");
-  return digits && parseInt(digits, 10).toLocaleString("ja-JP");
+  const [integer, decimal] = value
+    .normalize("NFKC")
+    .replaceAll("。", ".") // 日本語入力では「.」のキーで「。」が入る
+    .replace(/[^\d.]/g, "")
+    .split(".");
+  if (!integer && decimal === undefined) return "";
+
+  const grouped = (integer || "0")
+    .replace(/^0+(?=\d)/, "")
+    .slice(0, MAX_INTEGER_DIGITS)
+    .replace(/\B(?=(\d{3})+$)/g, ",");
+  return decimal === undefined
+    ? grouped
+    : `${grouped}.${decimal.slice(0, MAX_DECIMAL_DIGITS)}`;
+}
+
+/** スタックを diff だけ増減した値（0 未満にはしない） */
+export function adjustStack(stack: string, diff: number): string {
+  const next = Math.max(0, (parseNum(stack) ?? 0) + diff);
+  // 0.1 + 0.2 のような計算誤差を除く
+  return formatNum(String(Number(next.toFixed(MAX_DECIMAL_DIGITS))));
 }
 
 export interface StackResult {
@@ -49,6 +75,18 @@ export function calculateStack(inputs: StackInputs): StackResult {
     m: sb === null ? null : stack / (sb + bb + ante),
     bbInvalid,
   };
+}
+
+/** 未入力の項目名（画面の並び順） */
+export function missingInputs(inputs: StackInputs): string[] {
+  const fields = [
+    ["スタック", inputs.stack],
+    ["SB", inputs.sb],
+    ["BB", inputs.bb],
+  ];
+  return fields.flatMap(([label, value]) =>
+    parseNum(value) === null ? [label] : [],
+  );
 }
 
 /** スタック調整の単位 */

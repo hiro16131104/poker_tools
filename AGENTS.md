@@ -92,7 +92,9 @@ npm run build    # 型チェックとビルド (dist/)
 
 - **名称**: 画面の表示名は「ポカツール」。AWS リソース名・パッケージ名は `poker-tools` のまま変えない
 - **共通**: アプリ名とツールの切り替えは、画面幅によらずヘッダーに常時表示する。配色は `frontend/tailwind.config.js` の `brand` / `ground` / `ink` / `muted` / `line` / `zone` を使う。ボタンは高さ 44px 以上（13×13 のレンジ表とカード選択のマスを除く）
+- **必須の表示**: 入力が必要な項目の見出しに「必須」ラベル（`RequiredBadge`）を付け、空欄でもよい項目には「任意」と書く。初期値がある項目には付けない
 - **スタック計算機**: スマホは結果を上部に固定した 1 カラム、PC は左に入力・右に結果と調整。入力値は端末内（localStorage の `stack-calculator`）に保存し、次に開いたときに復元する（最後の操作から 6 時間で破棄）
+- **数値の入力欄**: `NumberField` を使う。全角は半角に直し、日本語入力の変換中は整形しない。小数は 2 桁までで、整数だけの欄では黙って丸めずエラーにする
 - **エクイティ計算機**: スマホは結果と計算ボタンを下部に固定し、レンジ編集は `<dialog>` のシートで開く。PC は左に条件と結果、右にレンジ表。レンジ表は `RangeEditor` 1 つを、画面幅に応じて右カラムかシートに描画する
 - **X でシェア**: 全ページのフッターに置く。表示中のページの名前と URL を入れた投稿画面を開くだけのリンクで、CSP のため公式ウィジェットは使わない
 - **お問い合わせ**: 全ページのフッターから、管理人の X アカウントを開く（`Layout.tsx` の `CONTACT_URL`）
@@ -108,10 +110,11 @@ npm run build    # 型チェックとビルド (dist/)
 
 `frontend/infra/site.yaml` で全レスポンスに付与:
 
+- `Strict-Transport-Security`（1 年間）
 - `X-Frame-Options: DENY`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Content-Security-Policy`（外部は Google Fonts のみ許可。インラインの script / style は禁止）
+- `Content-Security-Policy`（外部は Google Fonts のみ許可。インラインの script / style、フォーム送信、他サイトへの埋め込みは禁止）
 
 配信した JS は誰でも読めるため、秘密情報をコードに含めない。
 
@@ -121,7 +124,7 @@ npm run build    # 型チェックとビルド (dist/)
 
 ```bash
 frontend/deploy.sh dev     # 開発環境
-frontend/deploy.sh prod    # 本番環境（確認プロンプトあり。未コミットの変更があると中断）
+frontend/deploy.sh prod    # 本番環境（確認プロンプトあり。production にない版や、未コミットの変更があると中断）
 ```
 
 - 任意のタイミングでスクリプトから実行する（push では公開されない）

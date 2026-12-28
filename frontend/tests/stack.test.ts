@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  adjustStack,
   calculateStack,
   EMPTY_INPUTS,
   formatNum,
+  missingInputs,
   parseNum,
   unitAmount,
 } from "../src/pages/stack/stack";
 import { loadInputs, saveInputs } from "../src/pages/stack/storage";
+
+test("未入力の項目だけを画面の順に返す", () => {
+  expect(missingInputs(EMPTY_INPUTS)).toEqual(["スタック", "SB", "BB"]);
+  expect(missingInputs({ ...EMPTY_INPUTS, stack: "1,000", bb: "0" })).toEqual([
+    "SB",
+  ]);
+});
 
 test.each([
   ["", "", null],
@@ -14,9 +23,25 @@ test.each([
   ["1,2345", "12,345", 12345],
   ["007a", "7", 7],
   ["0", "0", 0],
+  ["12.5", "12.5", 12.5],
+  ["1234.", "1,234.", 1234],
+  [".5", "0.5", 0.5],
+  ["1.239", "1.23", 1.23],
+  ["１２３", "123", 123],
+  ["１２。５", "12.5", 12.5],
+  ["あ", "", null],
 ])("入力 %j は %j と表示し、%j と読む", (input, formatted, value) => {
   expect(formatNum(input)).toBe(formatted);
   expect(parseNum(formatted)).toBe(value);
+});
+
+test.each([
+  ["10,000", -200, "9,800"],
+  ["0.1", 0.2, "0.3"],
+  ["100", -200, "0"],
+  ["", 200, "200"],
+])("スタック %j を %f 増減すると %j", (stack, diff, expected) => {
+  expect(adjustStack(stack, diff)).toBe(expected);
 });
 
 describe("calculateStack", () => {

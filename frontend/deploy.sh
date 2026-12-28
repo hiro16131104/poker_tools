@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./deploy.sh dev     # 開発環境へデプロイ
-#   ./deploy.sh prod    # 本番環境へデプロイ（未コミットの変更があると中断）
+#   ./deploy.sh prod    # 本番環境へデプロイ（production にない版や、未コミットの変更があると中断）
 #
 # 以前の版に戻すときは、そのコミットをチェックアウトして再実行する。
 #
@@ -39,6 +39,12 @@ SITE_STACK="poker-tools-site-${ENV}"
 if [[ "$ENV" == "prod" && -n "$(git status --porcelain)" ]]; then
     echo "Error: 未コミットの変更があります。コミットしてから本番へデプロイしてください。" >&2
     git status --short >&2
+    exit 1
+fi
+
+# production にマージ済みの版だけを本番へ出す（以前の版に戻すときも、この条件を満たす）
+if [[ "$ENV" == "prod" ]] && ! git merge-base --is-ancestor HEAD refs/heads/production; then
+    echo "Error: このコミットは production ブランチに含まれていません。マージしてから本番へデプロイしてください。" >&2
     exit 1
 fi
 

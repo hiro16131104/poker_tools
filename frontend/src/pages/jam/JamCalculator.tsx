@@ -25,14 +25,17 @@ export function JamCalculator() {
 
   const entries = parseNum(entriesText);
   const entriesInvalid =
-    entries !== null && (entries < 1 || entries > MAX_ENTRIES);
+    entries !== null &&
+    (!Number.isInteger(entries) || entries < 1 || entries > MAX_ENTRIES);
   const validEntries = entriesInvalid ? null : entries;
   const autoPaid = validEntries && defaultPaidPlaces(validEntries);
   const paidPlaces = parseNum(paidText) ?? autoPaid;
   const paidInvalid =
     validEntries !== null &&
     paidPlaces !== null &&
-    (paidPlaces < 1 || paidPlaces > validEntries);
+    (!Number.isInteger(paidPlaces) ||
+      paidPlaces < 1 ||
+      paidPlaces > validEntries);
 
   const conditions =
     validEntries !== null && paidPlaces !== null && !paidInvalid
@@ -52,7 +55,9 @@ export function JamCalculator() {
         <section aria-label="入力" className="panel space-y-3">
           <NumberField
             id="entries"
-            label="延べエントリー数（リエントリー含む）"
+            label="延べエントリー数"
+            help="リエントリーを含む大会全体の合計"
+            required
             placeholder="例: 30"
             value={entriesText}
             onChange={(value) => {
@@ -66,12 +71,12 @@ export function JamCalculator() {
             role="alert"
             className={`text-sm text-red-700 ${entriesInvalid ? "" : "hidden"}`}
           >
-            1〜{MAX_ENTRIES.toLocaleString("ja-JP")}の値を入力してください。
+            1〜{MAX_ENTRIES.toLocaleString("ja-JP")}の整数を入力してください。
           </p>
 
           <NumberField
             id="paid"
-            label="入賞人数（空欄なら上位15%）"
+            label="入賞人数（任意・空欄なら上位15%）"
             placeholder={autoPaid ? `自動: ${autoPaid}` : "自動"}
             value={paidText}
             onChange={setPaidText}
@@ -82,7 +87,8 @@ export function JamCalculator() {
             role="alert"
             className={`text-sm text-red-700 ${paidInvalid ? "" : "hidden"}`}
           >
-            1以上、延べエントリー数以下の値を入力してください。
+            1〜延べエントリー数の整数を
+            <span className="inline-block">入力してください。</span>
           </p>
 
           <fieldset>

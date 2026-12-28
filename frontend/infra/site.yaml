@@ -80,7 +80,16 @@ Resources:
               style-src 'self' https://fonts.googleapis.com;
               font-src https://fonts.gstatic.com;
               img-src 'self' data:;
-              connect-src 'self'
+              connect-src 'self';
+              object-src 'none';
+              base-uri 'none';
+              form-action 'none';
+              frame-ancestors 'none'
+          # 次回以降は、http の URL を開いても最初から https で接続させる（1 年間）
+          StrictTransportSecurity:
+            Override: true
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: false
           FrameOptions:
             Override: true
             FrameOption: DENY

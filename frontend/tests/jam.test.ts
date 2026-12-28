@@ -58,6 +58,17 @@ describe("calculateJamPoints", () => {
     expect(calculateJamPoints({ ...conditions, minutes })[0].total).toBe(total);
   });
 
+  test("端数がちょうど 0.5 の成績 pt は切り上げる", () => {
+    // 200 * (0.6 - 0.3 * 7 / 24) = 102.5
+    const points = calculateJamPoints({
+      ...conditions,
+      entries: 167,
+      paidPlaces: 26,
+      minutes: 180,
+    });
+    expect(points[8].result).toBe(103);
+  });
+
   test("成績 pt と時間効率 pt の合計が負なら、エントリー pt だけになる", () => {
     const points = calculateJamPoints({ ...conditions, minutes: 60 });
     expect(points.map(({ total }) => total)).toEqual([27, 5, 5]);

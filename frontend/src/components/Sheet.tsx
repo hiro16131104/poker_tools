@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 
 interface Props {
   open: boolean;
@@ -19,17 +19,25 @@ export function Sheet({ open, onClose, labelledBy, children }: Props) {
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  // 背景（dialog 要素の矩形の外側）を押したら閉じる
-  const closeOnBackdrop = (e: PointerEvent<HTMLDialogElement>) => {
+  // 背景（dialog 要素の矩形の外側）を押し始めたか
+  const pressedBackdrop = useRef(false);
+
+  const isBackdrop = (e: MouseEvent<HTMLDialogElement>) => {
+    if (e.target !== e.currentTarget) return false;
     const r = e.currentTarget.getBoundingClientRect();
-    const inside =
-      e.clientX >= r.left &&
-      e.clientX <= r.right &&
-      e.clientY >= r.top &&
-      e.clientY <= r.bottom;
-    if (inside) return;
-    e.preventDefault();
-    onClose();
+    return (
+      e.clientX < r.left ||
+      e.clientX > r.right ||
+      e.clientY < r.top ||
+      e.clientY > r.bottom
+    );
+  };
+
+  // 押した時点で閉じると、続く click が背後のリンクやボタンに届くため、click で閉じる。
+  // シートの中から外へなぞったときに閉じないよう、押し始めの位置も確認する
+  const closeOnBackdrop = (e: MouseEvent<HTMLDialogElement>) => {
+    if (pressedBackdrop.current && isBackdrop(e)) onClose();
+    pressedBackdrop.current = false;
   };
 
   return (
@@ -38,7 +46,10 @@ export function Sheet({ open, onClose, labelledBy, children }: Props) {
       className="sheet"
       aria-labelledby={labelledBy}
       onClose={onClose}
-      onPointerDown={closeOnBackdrop}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = isBackdrop(e);
+      }}
+      onClick={closeOnBackdrop}
     >
       {open && children}
     </dialog>

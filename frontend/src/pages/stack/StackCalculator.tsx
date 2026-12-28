@@ -1,7 +1,12 @@
 import { usePageMeta } from "../../components/usePageMeta";
 import { AdjustRow } from "./AdjustRow";
 import { NumberField } from "./NumberField";
-import { calculateStack, formatNum, parseNum, unitAmount } from "./stack";
+import {
+  adjustStack,
+  calculateStack,
+  missingInputs,
+  unitAmount,
+} from "./stack";
 import { StackResultPanel } from "./StackResultPanel";
 import { useStackInputs } from "./useStackInputs";
 
@@ -13,10 +18,8 @@ export function StackCalculator() {
   const [inputs, update] = useStackInputs();
   const { bbs, m, bbInvalid } = calculateStack(inputs);
 
-  const adjustStack = (diff: number) => {
-    const next = Math.max(0, (parseNum(inputs.stack) ?? 0) + diff);
-    update({ stack: formatNum(String(next)) });
-  };
+  const adjust = (diff: number) =>
+    update({ stack: adjustStack(inputs.stack, diff) });
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -33,7 +36,7 @@ export function StackCalculator() {
 
       {/* スマホ: 結果を上部に固定した 1 カラム / PC: 左に入力、右に結果と調整 */}
       <div className="space-y-3 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start md:gap-4 md:space-y-0">
-        <StackResultPanel bbs={bbs} m={m} />
+        <StackResultPanel bbs={bbs} m={m} missing={missingInputs(inputs)} />
 
         <section
           aria-label="入力"
@@ -41,7 +44,9 @@ export function StackCalculator() {
         >
           <NumberField
             id="stack"
+            decimal
             label="スタック"
+            required
             placeholder="例: 10,000"
             value={inputs.stack}
             onChange={(stack) => update({ stack })}
@@ -49,15 +54,19 @@ export function StackCalculator() {
           <div className="grid grid-cols-2 gap-3">
             <NumberField
               id="sb"
+              decimal
               label="SB"
-              placeholder="100"
+              required
+              placeholder="例: 100"
               value={inputs.sb}
               onChange={(sb) => update({ sb })}
             />
             <NumberField
               id="bb"
+              decimal
               label="BB"
-              placeholder="200"
+              required
+              placeholder="例: 200"
               value={inputs.bb}
               onChange={(bb) => update({ bb })}
               error={{ id: "bb-error", active: bbInvalid }}
@@ -68,7 +77,7 @@ export function StackCalculator() {
             role="alert"
             className={`text-sm text-red-700 ${bbInvalid ? "" : "hidden"}`}
           >
-            BBは1以上の値を入力してください。
+            BBは0より大きい値にしてください。
           </p>
           <label className="flex min-h-[44px] cursor-pointer select-none items-center gap-3">
             <input
@@ -88,18 +97,18 @@ export function StackCalculator() {
           <AdjustRow
             label="SB"
             amount={unitAmount(inputs, "sb")}
-            onAdjust={adjustStack}
+            onAdjust={adjust}
           />
           <AdjustRow
             label="BB"
             amount={unitAmount(inputs, "bb")}
-            onAdjust={adjustStack}
+            onAdjust={adjust}
           />
           {inputs.ante && (
             <AdjustRow
               label="BB+アンティ"
               amount={unitAmount(inputs, "bbante")}
-              onAdjust={adjustStack}
+              onAdjust={adjust}
             />
           )}
         </section>
