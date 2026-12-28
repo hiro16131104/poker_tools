@@ -1,9 +1,9 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import { ShareLink } from "./ShareLink";
+import { TOOLS } from "./tools";
 
-const TOOLS = [
-  { path: "/stack-calculator", label: "スタック" },
-  { path: "/equity-calculator", label: "エクイティ" },
-];
+/** 問い合わせ先（管理人の X アカウント） */
+const CONTACT_URL = "https://x.com/Hiro16131104";
 
 const isDev = import.meta.env.MODE !== "production";
 
@@ -56,7 +56,18 @@ export function Layout() {
       </main>
 
       <footer className="py-3 text-center text-xs text-muted">
-        <p>&copy; 2026 ポカツール</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <ShareLink />
+          <a
+            href={CONTACT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-quiet"
+          >
+            お問い合わせ（X）
+          </a>
+        </div>
+        <p className="mt-2">&copy; 2026 ポカツール</p>
       </footer>
       <ScrollRestoration />
     </div>
