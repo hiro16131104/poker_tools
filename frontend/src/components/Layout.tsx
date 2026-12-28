@@ -41,7 +41,7 @@ export function Layout() {
               <NavLink
                 key={path}
                 to={path}
-                className="flex items-center whitespace-nowrap border-y-[3px] border-transparent px-2.5 text-sm font-medium text-brand-200 transition-colors hover:text-white aria-[current=page]:border-b-white aria-[current=page]:text-white sm:px-4"
+                className="flex items-center whitespace-nowrap border-y-[3px] border-transparent px-1.5 text-xs font-medium text-brand-200 transition-colors hover:text-white aria-[current=page]:border-b-white aria-[current=page]:text-white min-[360px]:text-sm min-[390px]:px-2 sm:px-4"
               >
                 {label}
                 <span className="hidden sm:inline">計算機</span>
