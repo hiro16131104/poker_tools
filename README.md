@@ -58,7 +58,7 @@ AWS CLI（設定済み）が必要です。テストとビルドの後に、S3 �
 
 ```bash
 frontend/deploy.sh dev     # 開発環境
-frontend/deploy.sh prod    # 本番環境（確認の入力あり。未コミットの変更があると中断）
+frontend/deploy.sh prod    # 本番環境（確認の入力あり。production にない版や、未コミットの変更があると中断）
 ```
 
 本番環境へは、`develop` → `main` → `production` の順にマージした後、`production` ブランチからデプロイします。以前の版に戻すときは、そのコミットをチェックアウトして再実行します。

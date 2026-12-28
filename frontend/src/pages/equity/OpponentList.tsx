@@ -1,3 +1,4 @@
+import { RequiredBadge } from "../../components/RequiredBadge";
 import { RANGE_KEYS, rangeSummary, type Range } from "./ranges";
 
 interface Props {
@@ -14,7 +15,10 @@ export function OpponentList({ ranges, active, onCountChange, onEdit }: Props) {
   return (
     <section className="panel">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold">相手</h2>
+        <h2 className="text-sm font-bold">
+          相手
+          <RequiredBadge />
+        </h2>
         <div
           role="group"
           aria-label="相手の人数"

@@ -28,9 +28,18 @@ const ZONES = [
   },
 ];
 
+interface Props extends Pick<StackResult, "bbs" | "m"> {
+  /** 未入力の項目 */
+  missing: readonly string[];
+}
+
 /** BB 換算と M 値の表示（スマホでは画面上部に固定する） */
-export function StackResultPanel({ bbs, m }: Pick<StackResult, "bbs" | "m">) {
+export function StackResultPanel({ bbs, m, missing }: Props) {
   const zone = m === null ? undefined : ZONES.findLast(({ min }) => m >= min);
+  // 未入力がないのに M 値が出ないのは、BB が 0 のとき
+  const guide = missing.length
+    ? `未入力: ${missing.join("、")}`
+    : "BBの値を確認してください";
   return (
     <section
       aria-label="計算結果"
@@ -72,7 +81,7 @@ export function StackResultPanel({ bbs, m }: Pick<StackResult, "bbs" | "m">) {
       <p
         className={`mt-1 text-sm font-medium ${zone?.text ?? "text-brand-100"}`}
       >
-        {zone?.name ?? "スタック・SB・BBを入力してください"}
+        {zone?.name ?? guide}
       </p>
     </section>
   );

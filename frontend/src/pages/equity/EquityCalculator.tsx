@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RequiredBadge } from "../../components/RequiredBadge";
 import { Sheet } from "../../components/Sheet";
 import { useMediaQuery } from "../../components/useMediaQuery";
 import { usePageMeta } from "../../components/usePageMeta";
@@ -117,7 +118,10 @@ export function EquityCalculator() {
         <div className="min-w-0 space-y-3">
           <section className="panel space-y-3">
             <div>
-              <h2 className="mb-1.5 text-sm font-bold">あなたのハンド</h2>
+              <h2 className="mb-1.5 text-sm font-bold">
+                あなたのハンド
+                <RequiredBadge />
+              </h2>
               <CardSlots
                 label="ハンド"
                 count={2}

@@ -69,9 +69,9 @@ export function calculateJamPoints({
   return Array.from({ length: paidPlaces }, (_, i) => {
     const rank = i + 1;
     // 端数の扱いは公表されていないため、四捨五入とする（公式の計算例とは一致する）
-    const result = Math.round(
-      100 * sizeFactor(entries) * rankFactor(rank, paidPlaces),
-    );
+    const raw = 100 * sizeFactor(entries) * rankFactor(rank, paidPlaces);
+    // 102.5 が計算誤差で 102.4999… になっても切り上げられるよう、わずかに足す
+    const result = Math.round(raw + 1e-9);
     return { rank, result, total: entry + Math.max(0, result + time) };
   });
 }
