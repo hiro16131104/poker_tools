@@ -8,6 +8,7 @@ import "./index.css";
 import { Layout } from "./components/Layout";
 import { EquityCalculator } from "./pages/equity/EquityCalculator";
 import { Home } from "./pages/Home";
+import { JamCalculator } from "./pages/jam/JamCalculator";
 import { NotFound } from "./pages/NotFound";
 import { StackCalculator } from "./pages/stack/StackCalculator";
 
@@ -18,6 +19,7 @@ const router = createBrowserRouter([
       { path: "/", element: <Home /> },
       { path: "/stack-calculator", element: <StackCalculator /> },
       { path: "/equity-calculator", element: <EquityCalculator /> },
+      { path: "/jam-calculator", element: <JamCalculator /> },
       { path: "*", element: <NotFound /> },
     ],
   },

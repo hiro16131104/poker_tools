@@ -4,7 +4,7 @@ import { usePageMeta } from "../components/usePageMeta";
 
 interface ToolCardProps {
   to: string;
-  title: string;
+  title: ReactNode;
   description: string;
   /** カード上部の図 */
   children: ReactNode;
@@ -35,7 +35,7 @@ export function Home() {
   return (
     <>
       <h1 className="mb-3 text-xl font-bold md:text-2xl">ツール一覧</h1>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-3">
         <ToolCard
           to="/stack-calculator"
           title="スタック計算機"
@@ -67,6 +67,31 @@ export function Home() {
             </span>
             <span className="flex h-20 w-14 rotate-6 flex-col items-center justify-center rounded-lg bg-white text-2xl font-bold leading-none text-red-600">
               K<span>♥</span>
+            </span>
+          </div>
+        </ToolCard>
+        <ToolCard
+          to="/jam-calculator"
+          title={
+            <>
+              POKER Jam <span className="inline-block">ポイント計算機</span>
+            </>
+          }
+          description="エントリー数とプレイ時間から、順位ごとの獲得ポイントを一覧で表示します。"
+        >
+          {/* 表彰台の図 */}
+          <div
+            aria-hidden="true"
+            className="flex h-32 items-end justify-center gap-1.5 bg-brand-800 text-xl font-bold text-brand-900 md:h-44"
+          >
+            <span className="flex h-14 w-14 items-center justify-center rounded-t-lg bg-brand-200">
+              2
+            </span>
+            <span className="flex h-20 w-14 items-center justify-center rounded-t-lg bg-zone-caution">
+              1
+            </span>
+            <span className="flex h-10 w-14 items-center justify-center rounded-t-lg bg-brand-200">
+              3
             </span>
           </div>
         </ToolCard>
