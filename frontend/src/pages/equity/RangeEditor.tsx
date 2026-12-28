@@ -1,6 +1,9 @@
 import { useRef, type PointerEvent } from "react";
 import { RANGE_KEYS, rangeKeyType, rangeSummary, type Range } from "./ranges";
 
+/** なぞった経路を調べる間隔（px）。最も小さいマスの半分より短くする */
+const DRAG_STEP = 8;
+
 interface Props {
   opponent: number;
   range: Range;
@@ -21,18 +24,22 @@ export function RangeEditor({
   // なぞっている間の動作（選択 / 解除）。なぞっていなければ null
   const dragMode = useRef<"select" | "deselect" | null>(null);
 
-  const keyAt = (e: PointerEvent) =>
+  // 直前のポインターの位置
+  const last = useRef({ x: 0, y: 0 });
+
+  const keyAt = (x: number, y: number) =>
     document
-      .elementFromPoint(e.clientX, e.clientY)
+      .elementFromPoint(x, y)
       ?.closest<HTMLElement>(".range-cell")?.dataset.key;
 
   const startDrag = (e: PointerEvent<HTMLDivElement>) => {
     // 2 本目以降の指と、マウスの左ボタン以外は無視する
     if (!e.isPrimary || e.button !== 0) return;
-    const key = keyAt(e);
+    const key = keyAt(e.clientX, e.clientY);
     if (!key) return;
     // 表の外で指を離しても終了を検知できるようにする
     e.currentTarget.setPointerCapture(e.pointerId);
+    last.current = { x: e.clientX, y: e.clientY };
     // 最初に触れたセルの状態で、選択と解除のどちらにするかを決める
     dragMode.current = range.has(key) ? "deselect" : "select";
     onSelect(key, dragMode.current === "select");
@@ -40,8 +47,18 @@ export function RangeEditor({
 
   const drag = (e: PointerEvent) => {
     if (!dragMode.current || !e.isPrimary) return;
-    const key = keyAt(e);
-    if (key) onSelect(key, dragMode.current === "select");
+    // 速くなぞると通知の間隔が空くため、直前の位置からの経路上のマスも対象にする
+    const { x, y } = last.current;
+    const dx = e.clientX - x;
+    const dy = e.clientY - y;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / DRAG_STEP));
+    const keys = new Set<string>();
+    for (let i = 1; i <= steps; i++) {
+      const key = keyAt(x + (dx * i) / steps, y + (dy * i) / steps);
+      if (key) keys.add(key);
+    }
+    last.current = { x: e.clientX, y: e.clientY };
+    for (const key of keys) onSelect(key, dragMode.current === "select");
   };
 
   return (

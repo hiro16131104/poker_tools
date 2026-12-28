@@ -11,6 +11,11 @@ describe("buildShareUrl", () => {
     expect(url.searchParams.get("url")).toBe(`${ORIGIN}/stack-calculator`);
   });
 
+  it("末尾に「/」が付いていても、そのツールを紹介する", () => {
+    const url = new URL(buildShareUrl(ORIGIN, "/jam-calculator/"));
+    expect(url.searchParams.get("url")).toBe(`${ORIGIN}/jam-calculator`);
+  });
+
   it.each(["/", "/unknown"])("%s ではトップページを紹介する", (pathname) => {
     const url = new URL(buildShareUrl(ORIGIN, pathname));
     expect(url.searchParams.get("text")).toBe("ポカツール｜ポーカー計算ツール");
