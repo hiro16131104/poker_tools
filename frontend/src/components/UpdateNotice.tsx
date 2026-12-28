@@ -7,7 +7,6 @@ export function UpdateNotice() {
     useState<ServiceWorkerRegistration>();
   const {
     needRefresh: [needRefresh],
-    updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW: (_url, registered) => setRegistration(registered),
   });
@@ -24,6 +23,18 @@ export function UpdateNotice() {
     return () => document.removeEventListener("visibilitychange", check);
   }, [registration]);
 
+  // プラグインの updateServiceWorker は、初めて開いた画面（まだ Service Worker の管理下にない）では
+  // 再読み込みしないため使わず、新しい版が有効になるのを待って再読み込みする
+  const update = () => {
+    const waiting = registration?.waiting;
+    // 別のタブで更新済みなら、再読み込みだけで新しい版になる
+    if (!waiting) return window.location.reload();
+    waiting.addEventListener("statechange", () => {
+      if (waiting.state === "activated") window.location.reload();
+    });
+    waiting.postMessage({ type: "SKIP_WAITING" });
+  };
+
   return (
     <div role="status">
       {needRefresh && (
@@ -33,7 +44,7 @@ export function UpdateNotice() {
             <button
               type="button"
               className="h-11 shrink-0 rounded-lg bg-brand-700 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-600"
-              onClick={() => updateServiceWorker(true)}
+              onClick={update}
             >
               更新する
             </button>
