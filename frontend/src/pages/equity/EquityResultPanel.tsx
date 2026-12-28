@@ -1,5 +1,5 @@
 import type { EquityResult } from "../../equity/calculator";
-import { percentText, precisionText, TRIALS_TEXT } from "./resultText";
+import { percentText, precisionText } from "./resultText";
 
 /** 直近の計算の結果。inputKey は計算したときの入力を表す */
 export type Outcome =
@@ -33,10 +33,10 @@ export function EquityResultPanel({
     outcome && "error" in outcome && isCurrent ? outcome.error : null;
 
   let status = "";
-  if (calculating) status = `${TRIALS_TEXT}のシミュレーションを実行しています`;
+  if (calculating) status = "エクイティを計算しています";
   else if (missing.length) status = `未入力: ${missing.join("、")}`;
   else if (error) status = error;
-  else if (result && isCurrent) status = precisionText(result.equity);
+  else if (result && isCurrent) status = precisionText(result);
   else if (result) status = "入力が変わりました。もう一度計算してください";
 
   return (

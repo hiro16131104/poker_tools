@@ -57,7 +57,7 @@ const font = (size: number, weight = 700) =>
 async function loadFonts(): Promise<void> {
   // 日本語フォントは文字ごとに分割配信されるため、使う文字を渡す
   const text =
-    "エクイティ計算結果勝率チョップ万回の試行による近似値（誤差目安±）あなたハンドボードなし相手レンジコンボ・ポカツール♠♥♦♣AKQJT98765432so.%";
+    "エクイティ計算結果勝率チョップ万回の試行による近似値（誤差目安±）全通りを正確あなたハンドボードなし相手レンジコンボ・ポカツール♠♥♦♣AKQJT98765432so.%";
   await Promise.race([
     Promise.all(
       [400, 700].map((weight) => document.fonts.load(font(32, weight), text)),
@@ -100,7 +100,7 @@ function draw(
   text(percentText(result.chopRate), right, 212, 52, "#fff", {
     align: "right",
   });
-  text(precisionText(result.equity), MARGIN, 294, 28, COLORS.brand100, {
+  text(precisionText(result), MARGIN, 294, 28, COLORS.brand100, {
     weight: 400,
   });
 
