@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import { InstallGuide } from "./InstallGuide";
 import { ShareLink } from "./ShareLink";
 import { TOOLS } from "./tools";
 import { UpdateNotice } from "./UpdateNotice";
@@ -68,6 +69,7 @@ export function Layout() {
           >
             お問い合わせ（X）
           </a>
+          <InstallGuide />
         </div>
         <p className="mt-2">&copy; 2026 ポカツール</p>
       </footer>
