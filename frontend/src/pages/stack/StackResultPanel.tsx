@@ -34,7 +34,7 @@ export function StackResultPanel({ bbs, m }: Pick<StackResult, "bbs" | "m">) {
   return (
     <section
       aria-label="計算結果"
-      className="z-10 rounded-2xl bg-brand-800 p-4 text-white shadow-lg [@media(min-height:480px)]:sticky [@media(min-height:480px)]:top-[calc(0.5rem+env(safe-area-inset-top))] md:!static md:col-start-2 md:shadow-none"
+      className="z-10 rounded-2xl bg-brand-800 p-4 text-white shadow-lg [@media(min-height:480px)]:sticky [@media(min-height:480px)]:top-2 md:!static md:col-start-2 md:shadow-none"
     >
       <div className="grid grid-cols-2 gap-4">
         <div className="min-w-0">

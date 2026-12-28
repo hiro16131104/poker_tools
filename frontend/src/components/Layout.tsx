@@ -1,8 +1,6 @@
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
-import { InstallGuide } from "./InstallGuide";
 import { ShareLink } from "./ShareLink";
 import { TOOLS } from "./tools";
-import { UpdateNotice } from "./UpdateNotice";
 
 /** 問い合わせ先（管理人の X アカウント） */
 const CONTACT_URL = "https://x.com/Hiro16131104";
@@ -13,7 +11,7 @@ const isDev = import.meta.env.MODE !== "production";
 export function Layout() {
   return (
     <div className="app flex min-h-screen flex-col">
-      <header className="bg-brand-900 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] text-white">
+      <header className="bg-brand-900 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] text-white">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between">
           <Link
             to="/"
@@ -52,7 +50,6 @@ export function Layout() {
           </nav>
         </div>
       </header>
-      <UpdateNotice />
 
       <main className="mx-auto w-full max-w-[66rem] flex-1 pb-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-3 md:pt-5">
         <Outlet />
@@ -69,7 +66,6 @@ export function Layout() {
           >
             お問い合わせ（X）
           </a>
-          <InstallGuide />
         </div>
         <p className="mt-2">&copy; 2026 ポカツール</p>
       </footer>
